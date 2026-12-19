@@ -39,7 +39,8 @@ function Wait-ForClicks([int]$Count) {
         [Windows.Forms.Application]::DoEvents()
         [Threading.SynchronizationContext]::SetSynchronizationContext($context)
         Start-Sleep -Milliseconds 10
-    } while ($opened.Count -lt $Count -and $timer.ElapsedMilliseconds -lt 5000)
+    } while ($egg.GetField('_checking', $instance).GetValue($session) -and $timer.ElapsedMilliseconds -lt 10000)
+    if ($egg.GetField('_checking', $instance).GetValue($session)) { throw 'The gesture worker did not finish.' }
     if ($opened.Count -ne $Count) { throw "Expected $Count pages, received $($opened.Count)." }
 }
 
@@ -80,15 +81,25 @@ try {
     Send-Clicks $Actions[4]
     Send-Clicks 'other'
     Send-Clicks $Actions[0..3]
-    Start-Sleep -Milliseconds 650
     Wait-ForClicks 0
     Send-Clicks $Actions[4]
     Wait-ForClicks 1
     Send-Clicks $Actions[0..3]
-    Start-Sleep -Milliseconds 600
     Wait-ForClicks 1
     Send-Clicks $Actions[4]
     Wait-ForClicks 2
-    if ($opened[0] -cne $expected -or $opened[1] -cne $expected) { throw 'Unexpected HTML content.' }
+    # Queue a correct window between two unrelated clicks without pumping the UI thread.
+    Send-Clicks (@('other') + $Actions + @('other'))
+    Wait-ForClicks 3
+    # Overlapping matches should not open multiple pages for one burst.
+    Send-Clicks ($Actions + $Actions)
+    Wait-ForClicks 4
+    # Closing or deactivating invalidates both in-flight and queued checks.
+    Send-Clicks (@('other') + $Actions)
+    [Windows.Forms.Form].GetMethod('OnDeactivate', $instance).Invoke($form, @([EventArgs]::Empty))
+    Wait-ForClicks 4
+    foreach ($page in $opened) {
+        if ($page -cne $expected) { throw 'Unexpected HTML content.' }
+    }
 } finally { $form.Dispose() }
-Write-Output 'Verified localized targets, timeout, rolling gestures, reset, page integrity and HTML bytes.'
+Write-Output 'Verified localized targets, timeout, rapid gestures, reset, deactivation, page integrity and HTML bytes.'

@@ -103,9 +103,19 @@ namespace ErrorReportLauncher
             };
             if (dialog.ShowDialog(owner) != DialogResult.OK) return null;
 
+            string? encoded = TryReadIcon(dialog.FileName);
+            if (encoded is null)
+            {
+                MessageBox.Show(owner, UiStrings.InvalidIco, UiStrings.ChooseIco, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            return encoded;
+        }
+
+        private static string? TryReadIcon(string path)
+        {
             try
             {
-                using var stream = File.OpenRead(dialog.FileName);
+                using var stream = File.OpenRead(path);
                 if (stream.Length > MaxBytes) throw new InvalidDataException(UiStrings.InvalidIco);
                 var bytes = new byte[stream.Length];
                 using var reader = new BinaryReader(stream);
@@ -114,10 +124,9 @@ namespace ErrorReportLauncher
                 using Bitmap preview = CreatePreview(encoded);
                 return encoded;
             }
-            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+            catch (Exception error) when (error is InvalidDataException || error is IOException || error is UnauthorizedAccessException ||
                 error is ArgumentException || error is ExternalException)
             {
-                MessageBox.Show(owner, UiStrings.InvalidIco, UiStrings.ChooseIco, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
         }

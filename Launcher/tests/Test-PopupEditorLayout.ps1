@@ -68,4 +68,49 @@ foreach ($cppMode in @($false, $true)) {
     }
 }
 
-Write-Output 'Popup editor type changes preserve the selector, call name, settings and preview layout in both modes.'
+$popupType = $assembly.GetType('ErrorReportLauncher.PopupDefinition', $true)
+$functionType = $assembly.GetType('ErrorReportLauncher.ReportFunction', $true)
+$language = $assembly.GetType('ErrorReportLauncher.UiLanguage', $true)
+$strings = $assembly.GetType('ErrorReportLauncher.UiStrings', $true)
+$build = $editorType.GetMethod('BuildDefinition', $private)
+foreach ($useChinese in @($true, $false)) {
+    $language.GetField('_useChinese', [Reflection.BindingFlags]'Static,NonPublic').SetValue($null, $useChinese)
+    foreach ($spec in @('yesno', 'yesnocancel|help')) {
+        $popup = [Activator]::CreateInstance($popupType)
+        $popup.Function = [Enum]::Parse($functionType, 'CustomMessageBox')
+        $popup.Buttons = $spec
+        $editor = [Activator]::CreateInstance($editorType, [object[]]@($popup, $true))
+        try {
+            $null = $createControls.Invoke($editor, @($true))
+            $null = $editorType.GetMethod('OnLoad', $private).Invoke($editor, @([EventArgs]::Empty))
+            $selector = Get-EditorField $editor '_functionCombo'
+            $selector.SelectedIndex = 3
+            [Windows.Forms.Application]::DoEvents()
+            $expected = if ($spec -eq 'yesno') {
+                if (-not (Get-EditorField $editor '_buttonsPanel').Enabled) { throw 'Preset checkboxes disabled.' }
+                $strings.GetProperty('YesNoButtons').GetValue($null)
+            } else {
+                $strings.GetProperty('YesNoCancelButtons').GetValue($null) + '|' + $strings.GetProperty('Help').GetValue($null)
+            }
+            if ($build.Invoke($editor, @()).Buttons -cne $expected) { throw "Custom labels lost for $spec." }
+            (Get-EditorField $editor '_customButtonSpec').Text = 'yesno|Custom'
+            $selector.SelectedIndex = 4
+            [Windows.Forms.Application]::DoEvents()
+            if ($build.Invoke($editor, @()).Buttons -cne $spec) { throw 'Standard button set changed.' }
+            $selector.SelectedIndex = 3
+            [Windows.Forms.Application]::DoEvents()
+            $saved = $build.Invoke($editor, @())
+            if ($saved.Buttons -cne 'yesno|Custom') { throw 'Custom edits lost after switching types.' }
+        } finally {
+            $editor.Dispose()
+        }
+        $reopened = [Activator]::CreateInstance($editorType, [object[]]@($saved, $true))
+        try {
+            if ($build.Invoke($reopened, @()).Buttons -cne $saved.Buttons) { throw 'Custom labels changed on reopen.' }
+        } finally {
+            $reopened.Dispose()
+        }
+    }
+}
+
+Write-Output 'Popup editor type changes preserve layout, call names and localized button settings.'

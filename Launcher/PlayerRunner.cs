@@ -89,40 +89,13 @@ namespace ErrorReportLauncher
                     PopupDefinition popup = popups[popupIndex];
                     byte[]? iconImage = popup.Function == ReportFunction.Custom && popup.CustomIcon is string icon
                         ? IconFile.Parse(icon).PopupFrame.Image : null;
-                    int iteration = 0;
-                    while (popup.Infinite || iteration < popup.RepeatCount)
+                    string? error = PlayPopup(popup, popupIndex + 1, popups.Count, logPath,
+                        () => iconImage is null ? Invoke(popup) : GetFunction<CustomErrorWithIconFn>(customIconExport)(
+                            popup.Title, popup.Text, iconImage, (uint)iconImage.Length, popup.Buttons, popup.HideCloseButton));
+                    if (error is not null)
                     {
-                        if (!popup.Infinite)
-                        {
-                            iteration++;
-                        }
-                        int result = -2;
-                        string? error = null;
-                        try
-                        {
-                            result = iconImage is null ? Invoke(popup) : GetFunction<CustomErrorWithIconFn>(customIconExport)(
-                                popup.Title, popup.Text, iconImage, (uint)iconImage.Length, popup.Buttons, popup.HideCloseButton);
-                        }
-                        catch (Exception ex)
-                        {
-                            error = ex.ToString();
-                        }
-
-                        if (logPath is not null)
-                        {
-                            AppendLogEntry(
-                                logPath, popup, popupIndex + 1, popups.Count, iteration, result, error);
-                        }
-
-                        if (error is not null)
-                        {
-                            MessageBox.Show(
-                                UiStrings.ShowPopupFailedPrefix + error,
-                                "ErrorReportMain",
-                                MessageBoxButtons.OK,
-                                MessageBoxIcon.Error);
-                            return;
-                        }
+                        MessageBox.Show(error, "ErrorReportMain", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
                     }
                 }
             }
@@ -134,6 +107,37 @@ namespace ErrorReportLauncher
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        private static string? PlayPopup(PopupDefinition popup, int popupIndex, int popupCount, string? logPath, Func<int> show)
+        {
+            int iteration = 0;
+            while (popup.Infinite || iteration < popup.RepeatCount)
+            {
+                if (!popup.Infinite) iteration++;
+                int result = -2;
+                string? error = null;
+                try
+                {
+                    result = show();
+                    // CustomError returns zero for the first button and -1 when dismissed.
+                    if (popup.Function == ReportFunction.Custom ? result < -1 : result <= 0)
+                    {
+                        error = UiStrings.NativePopupFailed(popupIndex, GetFunctionName(popup.Function), result);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    error = UiStrings.ShowPopupFailedPrefix + ex;
+                }
+
+                if (logPath is not null)
+                {
+                    AppendLogEntry(logPath, popup, popupIndex, popupCount, iteration, result, error);
+                }
+                if (error is not null) return error;
+            }
+            return null;
         }
 
         private static int Invoke(PopupDefinition popup)
@@ -360,11 +364,7 @@ namespace ErrorReportLauncher
             }
 
             builder.AppendLine($"Repeat: {iteration}/{popup.RepeatCount}");
-            builder.AppendLine($"User Choice: {result}");
-            if (!string.IsNullOrEmpty(error))
-            {
-                builder.AppendLine($"Error: {error}");
-            }
+            builder.AppendLine(error is null ? $"User Choice: {result}" : $"Error: {error}");
 
             File.AppendAllText(path, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }

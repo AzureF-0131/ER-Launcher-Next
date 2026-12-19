@@ -50,6 +50,7 @@ namespace ErrorReportLauncher
                 () => AddPopup(editCallName: true), index => EditPopup(index, editCallName: true), CopyPopup, DeletePopup,
                 () => _executableIcon);
             _flowPage.ProjectChanged += (_, _) => MarkProjectChanged();
+            _flowPage.SourceReplaced += (_, _) => SyncDraftAfterSourceReplacement();
             CreateControls();
             _sequencePage = BuildSequencePage();
             _modePicker = BuildModePicker();
