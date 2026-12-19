@@ -67,6 +67,25 @@ namespace ErrorReportLauncher
         private bool _composing;
 
         public event EventHandler? ViewportChanged;
+        public event EventHandler? EditLimitReached;
+
+        private bool CanReplace(int replaced, int added)
+        {
+            if (MaxLength == 0 || added <= MaxLength - TextLength + replaced) return true;
+            EditLimitReached?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
+
+        public override string SelectedText
+        {
+            get => base.SelectedText;
+            set
+            {
+                string replacement = CppFlowProject.NormalizeCode(value ?? string.Empty);
+                if (CanReplace(SelectionLength, replacement.Length)) base.SelectedText = replacement;
+            }
+        }
+
         public bool HighlightEnabled { get; set; } = true;
         public int LineHeight { get; private set; }
         public int LineCount => IsHandleCreated ? GetLineFromCharIndex(TextLength) + 1 : 1;
@@ -460,7 +479,8 @@ namespace ErrorReportLauncher
                 InsertIndentedLine();
                 e.Handled = true;
             }
-            else if (TryCompleteDelimiter(e.KeyChar))
+            else if (TryCompleteDelimiter(e.KeyChar) ||
+                     (!char.IsControl(e.KeyChar) && !CanReplace(SelectionLength, 1)))
             {
                 e.Handled = true;
             }
@@ -513,6 +533,7 @@ namespace ErrorReportLauncher
                 }
                 if (end < code.Length && code[end] == close && IsCodeAt(code, end))
                 {
+                    if (!CanReplace(end - start, 2 + 2 * indent + TabColumns)) return;
                     Select(start, end - start);
                     SelectedText = "\n" + new string(' ', indent + TabColumns) + "\n" + new string(' ', indent);
                     if (!ReadOnly)
@@ -592,6 +613,7 @@ namespace ErrorReportLauncher
                 return false;
             }
 
+            if (!CanReplace(0, 2)) return true;
             SelectedText = key + SelectedText + close;
             if (!ReadOnly)
             {
@@ -651,11 +673,12 @@ namespace ErrorReportLauncher
 
         private void PasteText()
         {
-            var format = DataFormats.GetFormat(DataFormats.UnicodeText);
-            if (!ReadOnly && CanPaste(format))
-            {
-                Paste(format);
-            }
+            if (ReadOnly) return;
+            string text;
+            try { text = Clipboard.GetText(TextDataFormat.UnicodeText); }
+            catch (ExternalException) { return; } // Clipboard is busy.
+            // Check and insert the same text, so native paste cannot truncate a replacement.
+            if (text.Length != 0) SelectedText = text;
         }
 
         protected override void Dispose(bool disposing)

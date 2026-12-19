@@ -237,6 +237,15 @@ namespace ErrorReportLauncher
             return name;
         }
 
+        internal bool MatchesSavedSettings(LauncherProject original)
+        {
+            if (FlowPackage is not null || PackagePath != original.PackagePath || original._savedSettings is null)
+                return false;
+            var snapshot = (LauncherProject)MemberwiseClone();
+            snapshot.SourceFolder = original.SourceFolder;
+            return snapshot.SerializeSettings().SequenceEqual(original._savedSettings);
+        }
+
         private byte[] SerializeSettings()
         {
             Version = CurrentVersion;

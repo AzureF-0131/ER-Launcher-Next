@@ -26,6 +26,8 @@ namespace ErrorReportLauncher
             "An autosaved draft is available. Choose Yes to recover it, No to discard it, or Cancel to keep it for later.");
         public static string ProjectDraftRestored => UiLanguage.Choose("已恢复草稿。保存项目后写入正式文件。",
             "Draft recovered. Save the project to write the project files.");
+        public static string DraftPackageRestored => UiLanguage.Choose("源码包已更改或不可用，已使用草稿中的副本。",
+            "The source package changed or is unavailable. Using the copy saved in the draft.");
         public static string DraftOriginalChanged => UiLanguage.Choose(
             "原项目已变更或无法打开。草稿已作为未命名项目恢复，可以另存为新项目。",
             "The original project changed or could not be opened. The draft was recovered as an untitled project that you can save separately.");
@@ -160,6 +162,9 @@ namespace ErrorReportLauncher
             UiLanguage.Choose("测试会用所选编译器编译一个内置的小程序，检查生成 Windows EXE 所需的配套文件。", "Builds a small Windows program to check whether the selected toolchain can generate an EXE.");
         public static string CodeLimitWarning(object value0) =>
             string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("超过 {0} 字符，已截断显示。请导出后在外部编辑。", "Preview limited to {0} characters. Export the source to edit it externally."), value0);
+        public static string EditLimitWarning(int limit) => UiLanguage.Choose(
+            $"编辑上限为 {limit} 字符，本次输入已取消。请导出后在外部编辑。",
+            $"The edit limit is {limit} characters. Input canceled. Export to continue editing externally.");
         public static string ViewDetails =>
             UiLanguage.Choose("查看详情", "View Details");
         public static string CallName =>
@@ -244,6 +249,9 @@ namespace ErrorReportLauncher
             UiLanguage.Choose("C++ 流程源码 (*.cpp)|*.cpp", "C++ flow source (*.cpp)|*.cpp");
         public static string ConfirmReloadSource =>
             UiLanguage.Choose("刷新会丢弃编辑框中的改动，并重新读取磁盘上的源码。是否继续？", "Reload the source from disk and discard edits in the editor?");
+        public static string ConfirmImportSource => UiLanguage.Choose(
+            "导入会替换当前流程代码，未保存的编辑将丢失。是否继续？",
+            "Importing replaces the current flow code and discards unsaved edits. Continue?");
         public static string ProjectFlowReloaded =>
             UiLanguage.Choose("已重新读取项目中的 flow.cpp。", "Reloaded the project's flow.cpp.");
         public static string ReadProjectSourceFailed =>
@@ -514,6 +522,9 @@ namespace ErrorReportLauncher
             UiLanguage.Choose("弹窗数量过多。", "The project contains too many popups.");
         public static string ShowPopupFailedPrefix =>
             UiLanguage.Choose("播放弹窗失败：\n", "Could not show the popup:\n");
+        public static string NativePopupFailed(int index, string function, int result) => UiLanguage.Choose(
+            $"第 {index} 个弹窗显示失败，{function} 返回 {result}。已停止播放。",
+            $"Popup {index} could not be displayed. {function} returned {result}. Playback stopped.");
         public static string PlaySequenceFailedPrefix =>
             UiLanguage.Choose("播放弹窗组失败：\n", "Could not play the popup sequence:\n");
         public static string EmptyPopupSequence =>

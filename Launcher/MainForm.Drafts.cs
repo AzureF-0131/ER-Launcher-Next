@@ -24,6 +24,27 @@ namespace ErrorReportLauncher
             ExecutableIcon = _executableIcon,
         };
 
+        private void SyncDraftAfterSourceReplacement()
+        {
+            if (!_projectChanged || _restoringProject || _projectMode is not ProjectMode mode) return;
+            if (_openedProject is { UsesProjectFolder: true } original)
+            {
+                var current = CaptureProject(mode);
+                _flowPage.CaptureProject(current, createFolder: false);
+                if (current.FlowCode == _flowPage.ProjectFlowBaseline && current.MatchesSavedSettings(original))
+                {
+                    ClearDraft();
+                    _projectChanged = false;
+                    UpdateProjectTitle();
+                    return;
+                }
+            }
+            // A previous autosave stopped the timer. Replace it immediately so a
+            // crash cannot bring back discarded code or lose other pending edits.
+            _draftTimer.Start();
+            if (_draftLease is not null) SaveDraft();
+        }
+
         private void SaveDraft()
         {
             if (!_projectChanged || _projectMode is not ProjectMode mode)

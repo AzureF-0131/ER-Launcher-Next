@@ -15,6 +15,7 @@ namespace ErrorReportLauncher
     {
         private const int SequenceLength = 5;
         private const int MaxClickGapMilliseconds = 1500;
+        private const int MaxPendingChecks = 32;
         private const int SaltLength = 16;
         private const int Iterations = 25000;
         private const int IvLength = 16;
@@ -27,7 +28,7 @@ namespace ErrorReportLauncher
         private readonly Lazy<byte[]> _resource = new Lazy<byte[]>(ReadResource);
         private int _generation;
         private bool _checking;
-        private (Form Owner, Action<byte[]>? Open)? _pending;
+        private readonly Queue<(string Sequence, Form Owner, Action<byte[]>? Open)> _pending = new();
 
         public void Attach(Form dialog, Action<byte[]>? open = null)
         {
@@ -57,7 +58,7 @@ namespace ErrorReportLauncher
         {
             _actions.Clear();
             _interval.Reset();
-            _pending = null;
+            _pending.Clear();
             _generation++;
         }
 
@@ -69,8 +70,15 @@ namespace ErrorReportLauncher
             _actions.Enqueue(action);
             if (_actions.Count < SequenceLength) return;
 
-            // A burst of commands must not queue unbounded key derivations on the thread pool.
-            _pending = (owner, open);
+            // Snapshot before yielding. The next click can change the rolling window while a check is running.
+            string sequence = string.Join("\n", _actions);
+            foreach (var queued in _pending)
+            {
+                if (queued.Owner == owner && queued.Sequence == sequence) return;
+            }
+            // Keep one worker and bound the backlog even under sustained key repeat.
+            if (_pending.Count == MaxPendingChecks) _pending.Dequeue();
+            _pending.Enqueue((sequence, owner, open));
             if (!_checking) CheckSequence();
         }
 
@@ -79,12 +87,12 @@ namespace ErrorReportLauncher
             _checking = true;
             try
             {
-                while (_pending is { } pending)
+                while (_pending.Count > 0)
                 {
-                    _pending = null;
-                    string sequence = string.Join("\n", _actions);
+                    var pending = _pending.Dequeue();
+                    if (pending.Owner.IsDisposed) continue;
                     int attempt = _generation;
-                    byte[]? html = await Task.Run(() => TryDecrypt(_resource.Value, sequence));
+                    byte[]? html = await Task.Run(() => TryDecrypt(_resource.Value, pending.Sequence));
                     if (html == null) continue;
                     if (attempt != _generation || pending.Owner.IsDisposed)
                     {

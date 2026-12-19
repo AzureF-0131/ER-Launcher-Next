@@ -50,6 +50,7 @@ namespace ErrorReportLauncher
         private string? _customIconData;
         private Bitmap? _customIconPreview;
         private readonly TextBox _customButtonSpec = new TextBox();
+        private bool _customButtonsInitialized;
         private readonly ComboBox _messageBoxButtonsCombo = new ComboBox();
         private readonly CheckBox _messageBoxHelp = new CheckBox();
         private readonly CheckBox _hideClose = new CheckBox();
@@ -363,10 +364,14 @@ namespace ErrorReportLauncher
             SetCustomIcon(definition.CustomIcon);
             _hideClose.Checked = definition.HideCloseButton != 0;
 
-            SetMessageBoxButtons(definition.Buttons);
-            CheckCustomButtons(definition.Buttons);
-            _customButtonSpec.Text = string.Join("|", PopupDefinition.ParseCustomButtons(definition.Buttons))
-                == GetCheckedButtonSpec() ? string.Empty : definition.Buttons;
+            if (definition.Function == ReportFunction.CustomMessageBox)
+            {
+                SetMessageBoxButtons(definition.Buttons);
+            }
+            else if (definition.Function == ReportFunction.Custom)
+            {
+                SetCustomButtons(definition.Buttons);
+            }
 
             BuildParameterRows();
         }
@@ -426,10 +431,6 @@ namespace ErrorReportLauncher
                     break;
                 case ReportFunction.CustomMessageBox:
                     definition.Buttons = GetMessageBoxButtonsSpec();
-                    if (_messageBoxHelp.Checked)
-                    {
-                        definition.Buttons += "|help";
-                    }
                     break;
             }
 
@@ -442,14 +443,13 @@ namespace ErrorReportLauncher
         private string GetCustomButtonSpec() =>
             string.IsNullOrWhiteSpace(_customButtonSpec.Text) ? GetCheckedButtonSpec() : _customButtonSpec.Text;
 
-        private void CheckCustomButtons(string spec)
+        private void SetCustomButtons(string spec)
         {
-            string[] selected = spec.Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] selected = PopupDefinition.ParseCustomButtons(spec);
             bool any = false;
             foreach (CheckBox checkBox in _buttonChecks)
             {
-                bool isChecked = selected.Any(
-                    value => string.Equals(value.Trim(), checkBox.Text, StringComparison.Ordinal));
+                bool isChecked = selected.Contains(checkBox.Text, StringComparer.Ordinal);
                 checkBox.Checked = isChecked;
                 any |= isChecked;
             }
@@ -457,6 +457,9 @@ namespace ErrorReportLauncher
             {
                 _buttonChecks[0].Checked = true;
             }
+            // The text field preserves labels and ordering that the presets cannot express.
+            _customButtonSpec.Text = string.Join("|", selected) == GetCheckedButtonSpec() ? string.Empty : spec;
+            _customButtonsInitialized = true;
         }
 
         private void SetMessageBoxButtons(string spec)
@@ -586,6 +589,11 @@ namespace ErrorReportLauncher
                     break;
 
                 case ReportFunction.Custom:
+                    // Seed from the visible labels once. Later type changes keep the user's custom edits.
+                    if (!_customButtonsInitialized)
+                    {
+                        SetCustomButtons(string.Join("|", GetMessageBoxButtonLabels(GetMessageBoxButtonsSpec())));
+                    }
                     AddRow(UiStrings.Title, _customTitle);
                     AddRow(UiStrings.Message, _customText, 74);
                     AddRow(UiStrings.Icon, _customIcon);
@@ -764,17 +772,12 @@ namespace ErrorReportLauncher
 
                 case ReportFunction.CustomMessageBox:
                 {
-                    string buttons = GetMessageBoxButtonsSpec();
-                    if (_messageBoxHelp.Checked)
-                    {
-                        buttons += "|help";
-                    }
                     return new PreviewData
                     {
                         Title = TextOr(_customTitle.Text, UiStrings.Error),
                         Body = _customText.Text,
                         Icon = GetSelectedIconKey(),
-                        Buttons = GetMessageBoxButtonLabels(buttons),
+                        Buttons = GetMessageBoxButtonLabels(GetMessageBoxButtonsSpec()),
                     };
                 }
 
@@ -786,7 +789,8 @@ namespace ErrorReportLauncher
         private static readonly string[] MessageBoxButtonSets =
             { "ok", "okcancel", "yesno", "yesnocancel", "retrycancel", "abortretryignore", "canceltrycontinue" };
 
-        private string GetMessageBoxButtonsSpec() => MessageBoxButtonSets[Math.Max(0, _messageBoxButtonsCombo.SelectedIndex)];
+        private string GetMessageBoxButtonsSpec() =>
+            MessageBoxButtonSets[Math.Max(0, _messageBoxButtonsCombo.SelectedIndex)] + (_messageBoxHelp.Checked ? "|help" : "");
 
         private static string[] GetMessageBoxButtonLabels(string spec)
         {
@@ -1023,10 +1027,6 @@ namespace ErrorReportLauncher
                     config.Text = _customText.Text;
                     config.Icon = GetSelectedIconKey();
                     config.Buttons = GetMessageBoxButtonsSpec();
-                    if (_messageBoxHelp.Checked)
-                    {
-                        config.Buttons += "|help";
-                    }
                     break;
             }
 

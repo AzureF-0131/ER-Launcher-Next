@@ -53,6 +53,39 @@ if ($preview -notmatch '7 \| .*show\("confirm"\)' -or $preview -notmatch '9 \| +
     throw 'The preview does not show the updated source lines.'
 }
 
+$cases = @'
+void helper(Callback show);
+void helper(Callback show) { show("popup1"); ::show(u8"replace"); }
+void RunFlow() {
+    show(u8"replace"); ::show(R"(replace)");
+    show(/* same name */ u8R"tag(replace)tag");
+    show(R"delim(
+        show("popup1");
+    )delim");
+    show(u"popup1"); show(U"popup1"); show(L"popup1"); show(R"(popup11)");
+    other::show(R"(popup1)"); object.show(u8"popup1"); show(u8"popup1"_custom);
+    {
+        show("replace");
+        auto /* name */ show = [](const char*) {};
+        show("popup1"); { show(u8"popup1"); ::show("replace"); }
+        show(R"xx(popup1)xx");
+    }
+    auto f = [](auto&& show) { show("popup1"); return ::show("replace"); };
+    auto g = [show = callback]() { show("popup1"); };
+    { Callback show("popup1"); show("popup1"); }
+    { void (*show)(const char*) = callback; show("popup1"); }
+    if (flag && show("replace") == OK) show("replace"); else show("replace");
+    { using other::show; show("popup1"); { using ::show; show("replace"); } show("popup1"); }
+    return show("replace");
+}
+'@
+$cases = $cases.Replace("`r`n", "`n")
+$plan = $renameCall.Invoke($null, [object[]]@($cases.Replace('replace', 'popup1'), 'popup1', 'confirm'))
+if ($plan.UpdatedCode -cne $cases.Replace('replace', 'confirm') -or $plan.CallCount -ne 12 -or
+    ($plan.Lines -join ',') -ne '2,4,5,12,14,17,21,22,23') {
+    throw "Incorrect literal or scope handling on lines $($plan.Lines -join ','):`n$($plan.UpdatedCode)"
+}
+
 $form = [Activator]::CreateInstance($formType, $private, $null, @($openWindow), $null)
 $file = Join-Path ([IO.Path]::GetTempPath()) ('erm-rename-' + [Guid]::NewGuid().ToString('N') + '.cpp')
 try {

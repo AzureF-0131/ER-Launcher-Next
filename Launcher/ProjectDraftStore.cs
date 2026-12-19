@@ -138,7 +138,7 @@ namespace ErrorReportLauncher
             return drafts;
         }
 
-        public static bool IsStorageError(Exception error) => error is IOException || error is UnauthorizedAccessException ||
+        public static bool IsStorageError(Exception error) => error is IOException || error is InvalidDataException || error is UnauthorizedAccessException ||
             error is SerializationException || error is XmlException || error is SecurityException;
 
         private string DraftPath(Guid id) => Path.Combine(_directory, id.ToString("N") + ".json");

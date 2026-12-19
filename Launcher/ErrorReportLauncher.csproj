@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <AssemblyName>ErrorReportLauncher</AssemblyName>
-    <Version>2.3.1</Version>
+    <Version>2.3.2</Version>
     <RootNamespace>ErrorReportLauncher</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Launcher.ico</ApplicationIcon>

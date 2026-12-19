@@ -46,18 +46,14 @@ namespace ErrorReportLauncher
 
             var lines = new List<int>();
             var updated = new StringBuilder();
-            string originalLiteral = '"' + oldName + '"';
             int copyFrom = 0;
             int line = 1;
             int scanned = 0;
             int calls = 0;
-            for (int index = 0; index + 3 < tokens.Count; index++)
+            foreach (Match argument in PopupArguments(tokens))
             {
-                if (tokens[index].Value != "show" || tokens[index + 1].Value != "(" ||
-                    tokens[index + 2].Value != originalLiteral || tokens[index + 3].Value != ")" ||
-                    !IsPopupCall(tokens, index)) continue;
-
-                int nameStart = tokens[index + 2].Index + 1;
+                int nameStart = LiteralNameStart(argument, oldName);
+                if (nameStart < 0) continue;
                 while (scanned < nameStart)
                 {
                     if (code[scanned++] == '\n') line++;
@@ -69,6 +65,70 @@ namespace ErrorReportLauncher
             }
             string updatedCode = calls == 0 ? code : updated.Append(code, copyFrom, code.Length - copyFrom).ToString();
             return new CppPopupRename(code, updatedCode, calls, lines);
+        }
+
+        private static IEnumerable<Match> PopupArguments(List<Match> tokens)
+        {
+            var scopes = new Stack<bool>();
+            bool shadowed = false;
+            bool parameterShadows = false;
+            for (int index = 0; index + 3 < tokens.Count; index++)
+            {
+                // Follow block-local declarations. Parameters and lambda captures bind in the
+                // following body, whereas a forward declaration ends at its semicolon.
+                switch (tokens[index].Value)
+                {
+                    case "{":
+                        scopes.Push(shadowed);
+                        shadowed |= parameterShadows;
+                        parameterShadows = false;
+                        continue;
+                    case "[":
+                    case "(":
+                        // A function pointer declarator binds in the enclosing scope.
+                        if (tokens[index].Value == "(" && index > 0 && index + 4 < tokens.Count && scopes.Count > 0 &&
+                            tokens[index + 1].Value is "*" or "&" && tokens[index + 2].Value == "show" &&
+                            tokens[index + 3].Value == ")" && tokens[index + 4].Value == "(" &&
+                            IsTypeCandidate(tokens[index - 1])) shadowed = true;
+                        scopes.Push(shadowed);
+                        continue;
+                    case ")":
+                    case "]":
+                        bool outer = scopes.Count > 0 && scopes.Pop();
+                        parameterShadows |= shadowed && !outer;
+                        shadowed = outer;
+                        continue;
+                    case "}":
+                        shadowed = scopes.Count > 0 && scopes.Pop();
+                        parameterShadows = false;
+                        continue;
+                    case ";":
+                        parameterShadows = false;
+                        continue;
+                    case "show":
+                        break;
+                    default:
+                        continue;
+                }
+
+                // A using-declaration can import another show or restore ::show.
+                if (index >= 2 && tokens[index - 1].Value == "::" && tokens[index + 1].Value == ";")
+                {
+                    int start = index - 2;
+                    while (start >= 0 && (tokens[start].Value == "::" ||
+                        (tokens[start].Groups["word"].Success && tokens[start].Value != "using"))) start--;
+                    if (start >= 0 && tokens[start].Value == "using") shadowed = start != index - 2;
+                    continue;
+                }
+                if (IsDeclaration(tokens, index))
+                {
+                    if (scopes.Count > 0) shadowed = true;
+                    continue;
+                }
+                if ((shadowed || parameterShadows) && (index == 0 || tokens[index - 1].Value != "::")) continue;
+                if (tokens[index + 1].Value == "(" && tokens[index + 3].Value == ")" &&
+                    IsPopupCall(tokens, index)) yield return tokens[index + 2];
+            }
         }
 
         public string PreviewLines()
@@ -90,6 +150,48 @@ namespace ErrorReportLauncher
             }
             return preview.ToString();
         }
+
+        // show takes std::string_view. C++17 ordinary and u8 literals are narrow, including
+        // their raw forms. Replace only the name, preserving any prefix and raw delimiter.
+        private static int LiteralNameStart(Match token, string name)
+        {
+            if (!token.Groups["literal"].Success || token.Groups["unfinished"].Success) return -1;
+            string value = token.Value;
+            int prefix = value.StartsWith("u8", StringComparison.Ordinal) ? 2 : 0;
+            Group delimiter = token.Groups["delimiter"];
+            int start = prefix + 1;
+            int suffix = 1;
+            if (delimiter.Success && value[prefix] == 'R')
+            {
+                start = prefix + 3 + delimiter.Length;
+                suffix = delimiter.Length + 2;
+            }
+            else if (value[prefix] != '"') return -1;
+            return value.Length == start + name.Length + suffix &&
+                string.CompareOrdinal(value, start, name, 0, name.Length) == 0 ? token.Index + start : -1;
+        }
+
+        private static bool IsDeclaration(List<Match> tokens, int index)
+        {
+            if (index == 0) return false;
+            Match previous = tokens[index - 1];
+            string next = tokens[index + 1].Value;
+            if (previous.Value is "[" or "," && next == "=") return true;
+            if (next is not ("(" or "=" or "{" or ";" or ")" or "," or ":")) return false;
+            if (next != "(")
+            {
+                int before = index - 1;
+                while (before > 0 && tokens[before].Value is "*" or "&") before--;
+                previous = tokens[before];
+                if (previous.Value == ">") return true;
+            }
+            return IsTypeCandidate(previous);
+        }
+
+        private static bool IsTypeCandidate(Match previous) =>
+            previous.Groups["word"].Success && previous.Value is not
+                ("return" or "co_return" or "co_yield" or "co_await" or "else" or "throw" or "case" or "do" or
+                 "sizeof" or "not" or "and" or "or" or "xor" or "bitand" or "bitor" or "compl");
 
         private static bool IsPopupCall(List<Match> tokens, int index)
         {
