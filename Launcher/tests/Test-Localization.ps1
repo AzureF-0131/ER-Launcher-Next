@@ -46,8 +46,14 @@ foreach ($useChinese in @($true, $false)) {
     $about = $null
     try {
         $menu = $form.MainMenuStrip.Items
-        Assert ($menu.Count -eq 5 -and $menu[3].DropDownItems.Count -eq 3) 'Language menu is incomplete.'
-        Assert (($menu[3].Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'Language menu is in the wrong language.'
+        Assert ($menu.Count -eq 6 -and $menu[4].DropDownItems.Count -eq 3) 'Language menu is incomplete.'
+        Assert (($menu[4].Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'Language menu is in the wrong language.'
+        Assert ($menu[3].Name -eq 'tools' -and $menu[3].DropDownItems.Count -eq 7) 'Tools menu is incomplete.'
+        foreach ($item in $menu[3].DropDownItems) {
+            if ($item -is [Windows.Forms.ToolStripMenuItem]) {
+                Assert (($item.Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'Wrong tool language.'
+            }
+        }
         $mode = [Enum]::Parse($projectMode, 'CppFlow')
         $null = $mainForm.GetMethod('ChooseProjectMode', $instance).Invoke($form, [object[]]@($mode))
         $flow = Get-Field $form '_flowPage'

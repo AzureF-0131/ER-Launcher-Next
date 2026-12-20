@@ -43,26 +43,33 @@ namespace ErrorReportLauncher
                 { ShortcutKeyDisplayString = "Ctrl+Z" };
             var redoList = new ToolStripMenuItem(UiStrings.RedoPopupList, null, (_, _) => RestorePopupList(redo: true))
                 { ShortcutKeyDisplayString = "Ctrl+Y" };
-            _editMenu.DropDownItems.AddRange(new ToolStripItem[] { add, edit, copy, delete, new ToolStripSeparator(), undoList, redoList });
+            var replace = CreateReplaceItem();
+            _editMenu.DropDownItems.AddRange(new ToolStripItem[] { add, edit, copy, delete, replace, new ToolStripSeparator(), undoList, redoList });
+            ToolStripMenuItem? longSource = null;
 
             void UpdatePopupActions()
             {
                 int index = SelectedIndex();
                 add.Enabled = CanEdit();
+                replace.Enabled = CanReplacePopupText;
+                if (longSource != null) longSource.Enabled = SourceFlowPage != null;
                 edit.Enabled = copy.Enabled = delete.Enabled = add.Enabled && index >= 0 && index < _popups.Count;
                 undoList.Enabled = CanEdit() && _popupUndo.Count > 0;
                 redoList.Enabled = CanEdit() && _popupRedo.Count > 0;
             }
 
             _updatePopupMenuActions = UpdatePopupActions;
+            _editMenu.DropDownOpening += (_, _) => UpdatePopupActions();
             _flowPage.CompilingChanged += (_, _) => UpdatePopupActions();
-            UpdatePopupActions();
-
             const Keys generateShortcut = Keys.Control | Keys.Shift | Keys.B;
             if (cppFlow)
             {
                 _flowPage.PopupSelectionChanged += (_, _) => UpdatePopupActions();
+                _flowPage.ProjectChanged += (_, _) => UpdatePopupActions();
                 _flowPage.AddCodeMenuItems(_editMenu);
+                longSource = new ToolStripMenuItem(UiStrings.OpenLongSource, null, (_, _) => ShowLongSourceEditor(),
+                    Keys.Control | Keys.Alt | Keys.E) { Name = "longSource" };
+                _editMenu.DropDownItems.Add(longSource);
                 _flowPage.AddBuildMenuItems(_generateMenu.DropDownItems, generateShortcut);
             }
             else
@@ -71,6 +78,7 @@ namespace ErrorReportLauncher
             }
             _generateMenu.DropDownItems.Add(new ToolStripSeparator());
             _generateMenu.DropDownItems.Add(CreateExecutableIconMenu());
+            UpdatePopupActions();
             _editMenu.Enabled = _generateMenu.Enabled = true;
         }
 

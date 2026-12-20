@@ -161,10 +161,15 @@ namespace ErrorReportLauncher
         public static string ToolchainTestDescription =>
             UiLanguage.Choose("测试会用所选编译器编译一个内置的小程序，检查生成 Windows EXE 所需的配套文件。", "Builds a small Windows program to check whether the selected toolchain can generate an EXE.");
         public static string CodeLimitWarning(object value0) =>
-            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("超过 {0} 字符，已截断显示。请导出后在外部编辑。", "Preview limited to {0} characters. Export the source to edit it externally."), value0);
+            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("只预览前 {0} 个字符。请用长代码编辑器修改。", "Preview limited to {0} characters. Use the full editor to make changes."), value0);
         public static string EditLimitWarning(int limit) => UiLanguage.Choose(
-            $"编辑上限为 {limit} 字符，本次输入已取消。请导出后在外部编辑。",
-            $"The edit limit is {limit} characters. Input canceled. Export to continue editing externally.");
+            $"输入已取消，超过 {limit} 字符。请用长代码编辑器继续。",
+            $"Input canceled. Use the full editor for more than {limit} characters.");
+        public static string OpenLongSource => UiLanguage.Choose("长代码编辑器…", "Full editor…");
+        public static string ExternalEditorWarning => UiLanguage.Choose(
+            "超出长代码编辑器上限。已保留全文，请导出后编辑。",
+            "Too large for the full editor. All code is retained. Export it to edit externally.");
+        public static string SourceApplied => UiLanguage.Choose("代码已应用，请在主窗口保存项目。", "Code applied. Save the project in the main window.");
         public static string ViewDetails =>
             UiLanguage.Choose("查看详情", "View Details");
         public static string CallName =>
@@ -188,7 +193,7 @@ namespace ErrorReportLauncher
         public static string CppFlowCode =>
             UiLanguage.Choose("C++ 流程代码", "C++ Flow Code");
         public static string CodeLimitTitle(object value0) =>
-            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("flow.cpp · 编辑上限 {0} 字符", "flow.cpp · {0}-character edit limit"), value0);
+            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("编辑上限 {0} 字符", "{0}-character limit"), value0);
         public static string ClearCode =>
             UiLanguage.Choose("清空代码", "Clear Code");
         public static string ConfirmClearImportedCode =>

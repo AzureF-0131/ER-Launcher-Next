@@ -56,10 +56,11 @@ namespace ErrorReportLauncher
             };
             project.DropDownItems.AddRange(new ToolStripItem[]
             {
-                create, open, recent, drafts, new ToolStripSeparator(), _saveProjectItem, _saveProjectAsItem, _openProjectFolderItem,
+                create, open, recent, drafts, CreateProjectComparisonItem(), new ToolStripSeparator(),
+                _saveProjectItem, _saveProjectAsItem, _openProjectFolderItem,
                 new ToolStripSeparator(), _saveAndExitItem,
             });
-            menu.Items.AddRange(new ToolStripItem[] { project, _editMenu, _generateMenu, CreateLanguageMenu(), CreateHelpMenu() });
+            menu.Items.AddRange(new ToolStripItem[] { project, _editMenu, _generateMenu, CreateToolsMenu(), CreateLanguageMenu(), CreateHelpMenu() });
             MainMenuStrip = menu;
             Controls.Add(menu);
         }
@@ -178,6 +179,7 @@ namespace ErrorReportLauncher
             finally
             {
                 _restoringProject = false;
+                _updatePopupMenuActions?.Invoke();
             }
             RecentProjects.Record(path);
         }
