@@ -131,7 +131,7 @@ namespace ErrorReportLauncher
 
         private static bool IsProjectResource(string name) => name.StartsWith(ResourcePrefix, StringComparison.Ordinal);
 
-        private static IEnumerable<string> GetPackageFileNames() => typeof(CppFlowProject).Assembly.GetManifestResourceNames()
+        internal static IEnumerable<string> GetPackageFileNames() => typeof(CppFlowProject).Assembly.GetManifestResourceNames()
             .Where(IsProjectResource).Select(GetResourcePath).Where(name => name != FlowHeader).Append(PopupsFile);
 
         private static string GetResourcePath(string resource) => resource.Substring(ResourcePrefix.Length);

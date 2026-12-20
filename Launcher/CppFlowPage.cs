@@ -63,6 +63,25 @@ namespace ErrorReportLauncher
         public event EventHandler? CompilingChanged;
         public event EventHandler? PopupSelectionChanged;
         public bool IsCompiling => _compiling;
+        internal string FullProjectCode => _draft;
+        internal bool IsLinkedSource(string path) =>
+            string.Equals(path, _projectFlowPath, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(path, _externalSourcePath, StringComparison.OrdinalIgnoreCase);
+
+        internal void ApplyFullProjectCode(string expected, string updated)
+        {
+            if (_compiling || expected != _draft || CodeForOutput() != expected)
+                throw new IOException(UiStrings.FlowSourceConflict);
+            updated = CppFlowProject.NormalizeCode(updated);
+            SourceDocument.Validate(updated);
+            if (_draft == updated) return;
+            // Update the complete draft, retaining its package, external path and disk baseline.
+            DisplayCode(updated);
+            SetStatus(UiStrings.SourceApplied);
+            ProjectChanged?.Invoke(this, EventArgs.Empty);
+            SourceReplaced?.Invoke(this, EventArgs.Empty);
+        }
+
         public bool HasTextInputFocus => _template.ContainsFocus || _compiler.ContainsFocus;
         public int SelectedPopupIndex => _grid.SelectedRows.Count > 0 ? _grid.SelectedRows[0].Index : -1;
         public string? ProjectFlowBaseline { get; private set; }
@@ -177,7 +196,25 @@ namespace ErrorReportLauncher
             _template.DetectUrls = false;
             _template.ScrollBars = RichTextBoxScrollBars.Both;
             _template.TextChanged += (_, _) => EditCode();
-            right.Controls.Add(SectionHeader(UiStrings.CppFlowCode, UiStrings.CodeLimitTitle(EditorLimit)), 0, 0);
+            var codeHeader = NewPanel(2);
+            codeHeader.AutoSize = true;
+            codeHeader.Margin = new Padding(3, 0, 3, 8);
+            codeHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            codeHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var codeTitle = SectionHeader(UiStrings.CppFlowCode, "");
+            codeTitle.Margin = new Padding(3, 0, 3, 0);
+            codeHeader.Controls.Add(codeTitle, 0, 0);
+            string limit = UiStrings.CodeLimitTitle(EditorLimit) + " · ";
+            var sourceLink = new LinkLabel
+            {
+                Name = "longSource", AutoSize = true, Text = limit + UiStrings.OpenLongSource,
+                LinkArea = new LinkArea(limit.Length, UiStrings.OpenLongSource.Length),
+                LinkColor = UseSystemColors ? SystemColors.HotTrack : Accent, ForeColor = MutedInk,
+                Anchor = AnchorStyles.Right, Margin = new Padding(3, 0, 3, 0)
+            };
+            sourceLink.LinkClicked += (_, _) => (FindForm() as MainForm)?.ShowLongSourceEditor();
+            codeHeader.Controls.Add(sourceLink, 1, 0);
+            right.Controls.Add(codeHeader, 0, 0);
             var codeSurface = new Panel
             {
                 Dock = DockStyle.Fill, Padding = new Padding(8),
@@ -216,7 +253,9 @@ namespace ErrorReportLauncher
                 }
             };
             _exportPackage = NewButton(UiStrings.ExportCppPackage, ExportPackage, LauncherAction.ExportPackage);
-            right.Controls.Add(NewButtons(_exportPackage, _restoreTemplate, _clearCode), 0, 3);
+            var codeActions = NewButtons(_exportPackage, _restoreTemplate, _clearCode);
+            codeActions.WrapContents = true;
+            right.Controls.Add(codeActions, 0, 3);
 
             var content = _content = NewPanel(2);
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -515,7 +554,8 @@ namespace ErrorReportLauncher
                 {
                     ApplyTemplatePresentation();
                 }
-                _codeWarning.Text = UiStrings.CodeLimitWarning(EditorLimit);
+                _codeWarning.Text = _draft.Length > SourceDocument.Limit
+                    ? UiStrings.ExternalEditorWarning : UiStrings.CodeLimitWarning(EditorLimit);
                 _codeWarning.Visible = truncated;
                 UpdateActions();
             }
