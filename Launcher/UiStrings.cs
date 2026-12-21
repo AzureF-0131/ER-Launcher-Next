@@ -467,7 +467,7 @@ namespace ErrorReportLauncher
         public static string BuildVersion =>
             UiLanguage.Choose("构建版本", "Build Version");
         public static string Maintainers =>
-            UiLanguage.Choose("维护者", "Maintainers");
+            UiLanguage.Choose("维护者", "Maintainer");
         public static string License =>
             UiLanguage.Choose("许可证", "License");
         public static string Runtime =>

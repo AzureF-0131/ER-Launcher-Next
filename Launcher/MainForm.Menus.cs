@@ -227,7 +227,7 @@ namespace ErrorReportLauncher
             details.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             AddDetail("version", UiStrings.BuildVersion, LauncherVersion());
-            AddDetail("maintainers", UiStrings.Maintainers, "Matthew101130、AzureF-0131");
+            AddDetail("maintainers", UiStrings.Maintainers, "AzureF-0131");
             AddDetail("license", UiStrings.License, "MIT");
             AddDetail("runtime", UiStrings.Runtime, "Windows x64 · .NET Framework 4.8");
             card.Controls.Add(details, 0, 2);

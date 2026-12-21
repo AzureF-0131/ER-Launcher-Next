@@ -87,6 +87,7 @@ foreach ($useChinese in @($true, $false)) {
         Assert (($about.Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'About dialog is in the wrong language.'
         Assert ($about.Text.Contains($product)) 'About dialog has the wrong title.'
         Assert ($about.Controls.Find('heading', $true)[0].Text -ceq $product) 'Incorrect About heading.'
+        Assert ($about.Controls.Find('maintainers', $true)[0].Text -ceq 'AzureF-0131') 'Incorrect About maintainer.'
         Assert ($about.Controls.Find('repository', $true)[0].Text -ceq $repository) 'Incorrect About repository link.'
 
         $popup = [Activator]::CreateInstance($popupType)
