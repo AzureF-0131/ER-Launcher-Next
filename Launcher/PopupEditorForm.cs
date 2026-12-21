@@ -390,7 +390,7 @@ namespace ErrorReportLauncher
             if (definition.Function == ReportFunction.Custom &&
                 PopupDefinition.ParseCustomButtons(definition.Buttons).Length > 8)
             {
-                MessageBox.Show(this, UiStrings.MaximumCustomButtons, "ErrorReportMain",
+                MessageBox.Show(this, UiStrings.MaximumCustomButtons, UiStrings.LauncherName,
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
@@ -871,7 +871,7 @@ namespace ErrorReportLauncher
             {
                 if (logFolder.Length == 0)
                 {
-                    MessageBox.Show(this, UiStrings.LogFolderRequired, "ErrorReportMain",
+                    MessageBox.Show(this, UiStrings.LogFolderRequired, UiStrings.LauncherName,
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -882,7 +882,7 @@ namespace ErrorReportLauncher
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, UiStrings.InvalidLogFolderPrefix + ex.Message, "ErrorReportMain",
+                    MessageBox.Show(this, UiStrings.InvalidLogFolderPrefix + ex.Message, UiStrings.LauncherName,
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -892,7 +892,7 @@ namespace ErrorReportLauncher
                     DialogResult create = MessageBox.Show(
                         this,
                         UiStrings.ConfirmCreateLogFolder(logFolder),
-                        "ErrorReportMain",
+                        UiStrings.LauncherName,
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question);
                     if (create != DialogResult.Yes)
@@ -905,7 +905,7 @@ namespace ErrorReportLauncher
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show(this, UiStrings.CreateLogFolderFailedPrefix + ex.Message, "ErrorReportMain",
+                        MessageBox.Show(this, UiStrings.CreateLogFolderFailedPrefix + ex.Message, UiStrings.LauncherName,
                             MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
@@ -934,7 +934,7 @@ namespace ErrorReportLauncher
                     UiStrings.MissingDllIntro
                     + UiStrings.DllLocationInstruction
                     + UiStrings.AlternateDllLocation,
-                    "ErrorReportMain",
+                    UiStrings.LauncherName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 return;
@@ -946,7 +946,7 @@ namespace ErrorReportLauncher
                     this,
                     UiStrings.WrongDllArchitectureIntro
                     + UiStrings.UseX64DllInstruction,
-                    "ErrorReportMain",
+                    UiStrings.LauncherName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
                 return;
@@ -977,7 +977,7 @@ namespace ErrorReportLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, UiStrings.GenerationFailedPrefix + ex.Message, "ErrorReportMain",
+                MessageBox.Show(this, UiStrings.GenerationFailedPrefix + ex.Message, UiStrings.LauncherName,
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally

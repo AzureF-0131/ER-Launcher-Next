@@ -8,7 +8,9 @@
     <Prefer32Bit>false</Prefer32Bit>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <AssemblyName>ErrorReportLauncher</AssemblyName>
+    <AssemblyName>ER Launcher Next</AssemblyName>
+    <AssemblyTitle>$(AssemblyName)</AssemblyTitle>
+    <Product>$(AssemblyName)</Product>
     <Version>2.3.2</Version>
     <RootNamespace>ErrorReportLauncher</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>

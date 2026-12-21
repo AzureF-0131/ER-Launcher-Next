@@ -1,6 +1,6 @@
-# ErrorReportMain 启动器
+# ER Launcher Next
 
-启动器用于编辑弹窗并生成可单独发给别人的 EXE。打开 `ErrorReportLauncher.exe` 后，选择新项目的类型。
+启动器用于编辑弹窗并生成可单独发给别人的 EXE。打开 `ER Launcher Next.exe` 后，选择新项目的类型。
 
 | 项目类型 | 适合的场景 | 播放器 |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Windows 7 SP1 x64 可安装 .NET Framework 4.8。启动器及播放器在 Window
 └─ cpp-source/       # 导入完整源码包时保存的编译文件
 ```
 
-首次运行启动器时，程序会为当前 Windows 用户登记 `.ermproj` 文件类型和项目图标。可以双击已关联的项目，也可以右键用「打开方式」选择 `ErrorReportLauncher.exe`。
+首次运行启动器时，程序会为当前 Windows 用户登记 `.ermproj` 文件类型和项目图标。可以双击已关联的项目，也可以右键用「打开方式」选择 `ER Launcher Next.exe`。
 
 迁移项目时复制**整个项目文件夹**。编译器路径和最近项目列表属于当前 Windows 用户的本机设置。旧版单文件 `.ermproj` 可以直接打开，首次保存时会转换成新的项目文件夹。早期项目如果只保存了当前页签，会按该页签恢复项目类型。
 
@@ -200,7 +200,7 @@ msbuild ErrorReportMain.vcxproj /m /p:Configuration=Release /p:Platform=x64
 dotnet build Launcher/ErrorReportLauncher.csproj -c Release
 ```
 
-运行 `Launcher\bin\Release\net48\ErrorReportLauncher.exe`。构建时会尝试将 `x64\Release\ErrorReportMain.dll` 复制到输出目录。分发启动器时，将这两个文件放在同一目录。
+运行 `Launcher\bin\Release\net48\ER Launcher Next.exe`。构建时会尝试将 `x64\Release\ErrorReportMain.dll` 复制到输出目录。分发启动器时，将这两个文件放在同一目录。
 
 生成供测试的中间版本时，加上 `-p:LauncherBeta=true` 并指定输出目录。下面的构建会在「关于」窗口的版本号后显示 `(beta: Project "AboutLayout")`，其中项目标记取自输出目录的名称。
 
@@ -212,7 +212,7 @@ dotnet build Launcher/ErrorReportLauncher.csproj -c Release -o Launcher/bin/Abou
 
 | 情况 | 检查方式 |
 | --- | --- |
-| 双击项目文件时出现应用选择窗口 | 在「打开方式」里选择 `ErrorReportLauncher.exe` |
+| 双击项目文件时出现应用选择窗口 | 在「打开方式」里选择 `ER Launcher Next.exe` |
 | 提示找不到 `flow.cpp` | 检查 `.ermproj` 和 `flow.cpp` 是否仍在同一个项目文件夹 |
 | 顺序播放的生成按钮变灰 | 至少添加一个弹窗，并确认无限循环弹窗排在最后 |
 | 顺序播放器无法加载 DLL | 重新使用 x64 DLL 生成播放器。生成的播放器会将内嵌 DLL 提取到当前用户的本地缓存 |

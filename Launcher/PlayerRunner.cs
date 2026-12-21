@@ -94,7 +94,7 @@ namespace ErrorReportLauncher
                             popup.Title, popup.Text, iconImage, (uint)iconImage.Length, popup.Buttons, popup.HideCloseButton));
                     if (error is not null)
                     {
-                        MessageBox.Show(error, "ErrorReportMain", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show(error, UiStrings.LauncherName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                         return;
                     }
                 }
@@ -103,7 +103,7 @@ namespace ErrorReportLauncher
             {
                 MessageBox.Show(
                     UiStrings.PlaySequenceFailedPrefix + ex.Message,
-                    "ErrorReportMain",
+                    UiStrings.LauncherName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }

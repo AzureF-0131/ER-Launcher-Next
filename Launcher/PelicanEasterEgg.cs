@@ -124,7 +124,7 @@ namespace ErrorReportLauncher
                 error is Win32Exception || error is InvalidOperationException || error is CryptographicException || error is SocketException)
             {
                 page?.Dispose();
-                MessageBox.Show(owner, UiStrings.OpenEasterEggFailed, "ErrorReportMain", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, UiStrings.OpenEasterEggFailed, UiStrings.LauncherName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

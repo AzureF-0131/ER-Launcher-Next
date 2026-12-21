@@ -8,6 +8,8 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $LauncherPath).Path)
 $language = $assembly.GetType('ErrorReportLauncher.UiLanguage', $true)
+$strings = $assembly.GetType('ErrorReportLauncher.UiStrings', $true)
+$project = $assembly.GetType('ErrorReportLauncher.LauncherProject', $true)
 $preference = $assembly.GetType('ErrorReportLauncher.LanguagePreference', $true)
 $mainForm = $assembly.GetType('ErrorReportLauncher.MainForm', $true)
 $projectMode = $assembly.GetType('ErrorReportLauncher.ProjectMode', $true)
@@ -25,6 +27,12 @@ function Assert([bool]$Condition, [string]$Message) {
 function Get-Field($Target, [string]$Name) {
     ,$Target.GetType().GetField($Name, $instance).GetValue($Target)
 }
+
+$product = 'ER Launcher Next'
+$repository = 'https://github.com/AzureF-0131/ER-Launcher-Next'
+$versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($assembly.Location)
+Assert ($versionInfo.ProductName -ceq $product) 'Incorrect Windows product name.'
+Assert ($versionInfo.FileDescription -ceq $product) 'Incorrect Windows file description.'
 
 $usesChinese = $language.GetMethod('UsesChinese', $static)
 $system = [Enum]::Parse($preference, 'System')
@@ -45,8 +53,14 @@ foreach ($useChinese in @($true, $false)) {
     $customEditor = $null
     $about = $null
     try {
+        Assert ($form.Text.EndsWith($product)) 'New project window has the wrong product name.'
+        Assert ($strings::OpenProjectTitle.Contains($product)) 'Open project dialog has the wrong product name.'
+        Assert ($strings::ProjectFileTypeName.Contains($product)) 'Incorrect Windows project file type.'
+        Assert ($project::Filter.Contains($product) -and $project::Filter.Contains('*.ermproj')) 'Incorrect project file filter.'
         $menu = $form.MainMenuStrip.Items
         Assert ($menu.Count -eq 6 -and $menu[4].DropDownItems.Count -eq 3) 'Language menu is incomplete.'
+        Assert ($menu[5].DropDownItems[0].Text.Contains($product)) 'About menu has the wrong product name.'
+        Assert ($menu[5].DropDownItems[1].ToolTipText -ceq $repository) 'Incorrect Help menu repository.'
         Assert (($menu[4].Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'Language menu is in the wrong language.'
         Assert ($menu[3].Name -eq 'tools' -and $menu[3].DropDownItems.Count -eq 7) 'Tools menu is incomplete.'
         foreach ($item in $menu[3].DropDownItems) {
@@ -56,6 +70,7 @@ foreach ($useChinese in @($true, $false)) {
         }
         $mode = [Enum]::Parse($projectMode, 'CppFlow')
         $null = $mainForm.GetMethod('ChooseProjectMode', $instance).Invoke($form, [object[]]@($mode))
+        Assert ($form.Text.EndsWith($product)) 'Project editor has the wrong product name.'
         $flow = Get-Field $form '_flowPage'
         $template = Get-Field $flow '_template'
         Assert (($template.Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'Default C++ template is in the wrong language.'
@@ -70,6 +85,9 @@ foreach ($useChinese in @($true, $false)) {
         Assert ($template.Text.Contains('show("popup2");')) 'An unedited template in the other language stopped following the popup list.'
         $about = $mainForm.GetMethod('CreateAboutDialog', $instance).Invoke($form, @())
         Assert (($about.Text -match '\p{IsCJKUnifiedIdeographs}') -eq $useChinese) 'About dialog is in the wrong language.'
+        Assert ($about.Text.Contains($product)) 'About dialog has the wrong title.'
+        Assert ($about.Controls.Find('heading', $true)[0].Text -ceq $product) 'Incorrect About heading.'
+        Assert ($about.Controls.Find('repository', $true)[0].Text -ceq $repository) 'Incorrect About repository link.'
 
         $popup = [Activator]::CreateInstance($popupType)
         $popup.Function = [Enum]::Parse($functionType, 'CustomMessageBox')
@@ -96,4 +114,4 @@ foreach ($useChinese in @($true, $false)) {
     }
 }
 
-Write-Output 'System language rules, menu labels, C++ template and popup settings passed in both languages.'
+Write-Output 'System language rules, branding, menu labels, C++ template and popup settings passed in both languages.'

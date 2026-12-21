@@ -350,7 +350,7 @@ namespace ErrorReportLauncher
         public static string OutputFolderUnavailable =>
             UiLanguage.Choose("无法确定输出目录。", "Could not determine the output folder.");
         public static string ProjectFileFilterPrefix =>
-            UiLanguage.Choose("ErrorReportMain 项目 (*", "ErrorReportMain projects (*");
+            LauncherName + UiLanguage.Choose(" 项目 (*", " projects (*");
         public static string UnsupportedProjectVersion =>
             UiLanguage.Choose("当前启动器无法读取此项目版本。", "This launcher cannot read this project version.");
         public static string InvalidProjectData =>
@@ -457,14 +457,11 @@ namespace ErrorReportLauncher
             UiLanguage.Choose("删除弹窗…", "Delete Popup…");
         public static string HelpMenu =>
             UiLanguage.Choose("帮助(&H)", "&Help");
-        public static string AboutMenuItem =>
-            UiLanguage.Choose("关于 ErrorReportMain…", "About ErrorReportMain…");
+        public static string AboutMenuItem => AboutTitle + "…";
         public static string OpenGitHubRepository =>
             UiLanguage.Choose("打开 GitHub 仓库", "Open GitHub Repository");
-        public static string AboutTitle =>
-            UiLanguage.Choose("关于 ErrorReportMain", "About ErrorReportMain");
-        public static string LauncherName =>
-            UiLanguage.Choose("ErrorReportMain 官方启动器", "ErrorReportMain Launcher");
+        public static string AboutTitle => UiLanguage.Choose("关于 ", "About ") + LauncherName;
+        public static string LauncherName => "ER Launcher Next";
         public static string LauncherDescription =>
             UiLanguage.Choose("制作 Windows 弹窗并生成可独立运行的 EXE，支持顺序播放和 C++ 流程。", "Create Windows popups and generate standalone EXEs. Supports Sequential and C++ Flow projects.");
         public static string BuildVersion =>
@@ -498,7 +495,7 @@ namespace ErrorReportLauncher
         public static string NoRecentProjects =>
             UiLanguage.Choose("暂无最近打开的项目", "No recent projects");
         public static string OpenProjectTitle =>
-            UiLanguage.Choose("打开 ErrorReportMain 项目", "Open ErrorReportMain Project");
+            UiLanguage.Choose($"打开 {LauncherName} 项目", $"Open {LauncherName} Project");
         public static string OpenProjectFailedPrefix =>
             UiLanguage.Choose("无法打开项目。\n\n", "Could not open the project.\n\n");
         public static string OpenProjectFailed =>
@@ -514,11 +511,11 @@ namespace ErrorReportLauncher
         public static string OpenProjectFolderFailed =>
             UiLanguage.Choose("无法打开项目文件夹", "Could Not Open the Project Folder");
         public static string NewProjectWindowTitle =>
-            UiLanguage.Choose("新建项目 — ErrorReportMain 官方启动器", "New Project — ErrorReportMain Launcher");
+            UiLanguage.Choose("新建项目", "New Project") + " — " + LauncherName;
         public static string UntitledProject =>
             UiLanguage.Choose("未命名项目", "Untitled Project");
-        public static string ProjectWindowTitle(object value0, object value1, object value2) =>
-            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("{0}{1} · {2} — ErrorReportMain 官方启动器", "{0}{1} · {2} — ErrorReportMain Launcher"), value0, value1, value2);
+        public static string ProjectWindowTitle(object project, object changed, object mode) =>
+            $"{project}{changed} · {mode} — {LauncherName}";
         public static string ConfirmSaveChanges =>
             UiLanguage.Choose("当前项目有未保存的修改。现在保存吗？", "The current project has unsaved changes. Save them now?");
         public static string ExecutablePathRequired =>
@@ -673,6 +670,6 @@ namespace ErrorReportLauncher
         public static string DragToReorder =>
             UiLanguage.Choose("拖动排序", "Drag to Reorder");
         public static string ProjectFileTypeName =>
-            UiLanguage.Choose("ErrorReportMain 项目", "ErrorReportMain Project");
+            LauncherName + UiLanguage.Choose(" 项目", " Project");
     }
 }

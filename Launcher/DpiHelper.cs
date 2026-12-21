@@ -6,7 +6,7 @@ namespace ErrorReportLauncher
 {
     /// <summary>
     /// 不依赖 WinForms 的 App.config DpiAwareness 设置，直接从窗口读取实际 DPI。
-    /// 这样启动器即使没有 ErrorReportLauncher.exe.config 也能按系统 DPI 缩放。
+    /// 这样启动器即使没有 .exe.config 文件也能按系统 DPI 缩放。
     /// </summary>
     internal static class DpiHelper
     {

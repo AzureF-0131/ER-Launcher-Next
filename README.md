@@ -1,11 +1,13 @@
-# ErrorReportMain
+# ER Launcher Next
 
-ErrorReportMain 是一套 Windows 弹窗工具。DLL 提供经典系统错误样式、自定义弹窗和标准消息框，调用方可以读取用户按下的按钮。弹窗里的错误信息由调用方提供，实际的异常捕获、记录和恢复也由调用方负责。
+ER Launcher Next 用于在 Windows 上制作弹窗并生成独立的 EXE。可以让弹窗按顺序播放，也可以用 C++ 根据用户点击的按钮决定下一步。启动器还提供项目对比、日志查看和音频剪辑等工具。
 
-- **想直接生成可运行的 EXE**，使用[官方启动器](Launcher/README.md)。它支持按顺序播放，也能用 C++ 根据按钮结果决定下一步。
+- **想直接生成可运行的 EXE**，打开 `ER Launcher Next.exe`，参阅[启动器使用指南](Launcher/README.md)。
 - **想在自己的程序中显示弹窗**，使用下面的 DLL 接入示例。公共头文件和 DLL 导入库适用于 C 和 C++，其他语言可以通过 C 接口调用。
 
 ## 在程序中使用 DLL
+
+启动器使用的 `ErrorReportMain.dll` 提供经典系统错误样式、自定义弹窗和标准消息框。调用方可以读取用户按下的按钮，并负责提供错误信息、捕获异常、记录和恢复。
 
 选择与**调用进程**同架构的 DLL。链接导入库时，给工程添加 `include/` 包含目录和同架构的 `ErrorReportMain.lib`，运行时将 `ErrorReportMain.dll` 放在应用程序所在目录。
 

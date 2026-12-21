@@ -215,7 +215,7 @@ namespace ErrorReportLauncher
                 {
                     Title = UiStrings.SelectProjectParentAndName, Filter = LauncherProject.Filter,
                     DefaultExt = LauncherProject.Extension, AddExtension = true, OverwritePrompt = false,
-                    FileName = Path.GetFileNameWithoutExtension(path) ?? "ErrorReportMain",
+                    FileName = Path.GetFileNameWithoutExtension(path) ?? UiStrings.LauncherName,
                     InitialDirectory = initialDirectory ?? string.Empty, RestoreDirectory = true,
                 };
                 if (dialog.ShowDialog(this) != DialogResult.OK)

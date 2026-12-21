@@ -12,7 +12,7 @@ namespace ErrorReportLauncher
 {
     public sealed partial class MainForm
     {
-        private const string ProjectRepositoryUrl = "https://github.com/Matthew101130/ErrorReportMain";
+        private const string ProjectRepositoryUrl = "https://github.com/AzureF-0131/ER-Launcher-Next";
         private readonly ToolStripMenuItem _editMenu = new ToolStripMenuItem(UiStrings.EditMenu) { Enabled = false };
         private readonly ToolStripMenuItem _generateMenu = new ToolStripMenuItem(UiStrings.GenerateMenu) { Enabled = false };
         private Action? _updatePopupMenuActions;
