@@ -1,7 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>弹窗流程</title>
-  <rect x="2" y="2" width="60" height="60" rx="13" fill="#633CB0"/>
-  <path d="M 15,42 Q 13,41 13,38 V 18 Q 13,14 17,14 H 43" fill="none" stroke="#DCCDFB" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="22" y="22" width="29" height="28" rx="5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 33,30.5 L 42,36 L 33,41.5 Z" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" shape-rendering="crispEdges">
+  <title>ER Launcher Next</title>
+  <g id="outline">
+    <path fill="#F0F6FF" d="M2 1H28V2H29V3H30V24H29V25H28V26H2V25H1V24H0V3H1V2H2Z"/>
+    <path fill="#F0F6FF" d="M17 12H19V13H20V14H21V15H22V16H24V17H25V18H26V19H28V20H29V21H30V22H31V23H32V25H31V26H28V27H29V30H28V31H27V32H25V31H24V30H23V29H20V30H19V31H17V30H16V13H17Z"/>
+  </g>
+  <g id="window">
+    <path fill="#152443" d="M2 2H28V3H29V24H28V25H2V24H1V3H2Z"/>
+    <path fill="#FFFFFF" d="M2 3h26v21h-26Z"/>
+    <path fill="#95B1D5" d="M27 3H28V24H2V23H27Z"/>
+    <path fill="#1854D4" d="M3 4h24v5h-24Z"/>
+    <path fill="#2784F9" d="M3 4h24v1h-24Z"/>
+    <path fill="#FFFFFF" d="M23 5h1v1h-1ZM25 5h1v1h-1ZM24 6h1v1h-1ZM23 7h1v1h-1ZM25 7h1v1h-1Z"/>
+  </g>
+  <g id="message">
+    <path fill="#E83233" d="M8 11H13V12H15V14H16V19H15V21H13V22H8V21H6V19H5V14H6V12H8Z"/>
+    <path fill="#FFFFFF" d="M7 13H9V14H10V15H11V14H12V13H14V15H13V16H12V17H13V18H14V20H12V19H11V18H10V19H9V20H7V18H8V17H9V16H8V15H7Z"/>
+    <path fill="#405987" d="M18 11h7v1h-7Z"/>
+    <path fill="#95B1D5" d="M21 13h3v1h-3Z"/>
+  </g>
+  <g id="pointer">
+    <path fill="#152443" d="M17 13H19V14H20V15H21V16H22V17H24V18H25V19H26V20H28V21H29V22H30V23H31V25H28V26H27V27H28V30H27V31H25V30H24V29H23V27H22V28H20V29H19V30H17Z"/>
+    <path fill="#FFCB36" d="M18 14H19V15H20V16H21V17H22V18H24V19H25V20H26V21H28V22H29V23H30V24H28V25H25V26H26V27H27V30H25V29H24V27H23V26H21V27H20V28H19V29H18Z"/>
+    <path fill="#FFF398" d="M18 14H19V29H18Z"/>
+    <path fill="#EF8123" d="M28 23H30V24H28ZM28 24V25H25V26H24V24ZM25 26H26V27H25ZM26 27H27V30H25V29H26Z"/>
+  </g>
+  <!-- Pixel-aligned variants for the small Windows icon sizes. -->
+  <defs>
+    <symbol id="icon-16" viewBox="0 0 16 16">
+      <g id="outline16">
+        <path fill="#F0F6FF" d="M1 0H14V1H15V12H14V13H1V12H0V1H1Z"/>
+        <path fill="#F0F6FF" d="M9 5H10V6H11V7H12V8H13V9H14V10H15V11H16V15H15V16H13V15H11V16H9V15H8V6H9Z"/>
+      </g>
+      <g id="window16">
+        <path fill="#152443" d="M1 1h13v11h-13Z"/>
+        <path fill="#FFFFFF" d="M2 2h11v9h-11Z"/>
+        <path fill="#1854D4" d="M2 2h11v3h-11Z"/>
+        <path fill="#FFFFFF" d="M11 3h1v1h-1Z"/>
+        <path fill="#E83233" d="M4 6H7V7H8V10H7V11H4V10H3V7H4Z"/>
+        <path fill="#FFFFFF" d="M4 7h1v1H4ZM6 7h1v1H6ZM5 8h1v1H5ZM4 9h1v1H4ZM6 9h1v1H6Z"/>
+      </g>
+      <g id="cursor16">
+        <path fill="#152443" d="M9 6H10V7H11V8H12V9H13V10H14V11H15V12H16V13H15V15H13V14H11V15H9Z"/>
+        <path fill="#FFCB36" d="M10 8H11V9H12V10H13V11H14V12H12V13H11V14H10ZM13 13H14V14H13Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-20" viewBox="0 0 20 20">
+      <g id="outline20">
+        <path fill="#F0F6FF" d="M1 0H17V1H18V15H17V16H1V15H0V1H1Z"/>
+        <path fill="#F0F6FF" d="M11 7H12V8H13V9H14V10H15V11H16V12H17V13H18V14H19V15H20V18H19V19H18V20H14V19H13V20H11V19H10V8H11Z"/>
+      </g>
+      <g id="window20">
+        <path fill="#152443" d="M1 1h16v14h-16Z"/>
+        <path fill="#FFFFFF" d="M2 2h14v12h-14Z"/>
+        <path fill="#1854D4" d="M2 2h14v4h-14Z"/>
+        <path fill="#FFFFFF" d="M13 3h2v2h-2Z"/>
+        <path fill="#E83233" d="M5 7H8V8H10V13H8V14H5V13H3V8H5Z"/>
+        <path fill="#FFFFFF" d="M4 8H5V9H4ZM5 9H6V10H5ZM8 8H9V9H8ZM8 9V10H7V9ZM6 10H7V11H6ZM7 11H8V12H7ZM6 11V12H5V11ZM5 12V13H4V12ZM8 12H9V13H8Z"/>
+      </g>
+      <g id="cursor20">
+        <path fill="#152443" d="M11 8H12V9H13V10H14V11H15V12H16V13H17V14H18V15H19V16H20V17H17V18H18V19H17V20H15V19H14V18H13V19H11Z"/>
+        <path fill="#FFCB36" d="M12 10H13V11H14V12H15V13H16V14H17V15H18V16H15V17H13V18H12ZM15 17H16V18H17V19H15Z"/>
+        <path fill="#EF8123" d="M15 15H17V16H15Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-24" viewBox="0 0 24 24">
+      <g id="outline24">
+        <path fill="#F0F6FF" d="M1 1H21V2H22V18H21V19H1V18H0V2H1Z"/>
+        <path fill="#F0F6FF" d="M13 9H15V10H16V11H17V12H18V13H20V14H21V15H22V16H23V17H24V19H23V20H22V23H21V24H17V22H16V23H15V24H13V23H12V10H13Z"/>
+      </g>
+      <g id="window24">
+        <path fill="#152443" d="M1 2h20v16h-20Z"/>
+        <path fill="#FFFFFF" d="M2 3h18v14h-18Z"/>
+        <path fill="#1854D4" d="M2 3h18v4h-18Z"/>
+        <path fill="#FFFFFF" d="M16 3h1v1H16ZM18 3h1v1H18ZM17 4h1v1H17ZM16 5h1v1H16ZM18 5h1v1H18Z"/>
+        <path fill="#E83233" d="M6 8H9V9H11V11H12V14H11V16H9V17H6V16H4V14H3V11H4V9H6Z"/>
+        <path fill="#FFFFFF" d="M5 10H6V11H7V12H8V11H9V10H10V12H9V13H10V15H9V14H8V13H7V14H6V15H5V13H6V12H5Z"/>
+        <path fill="#405987" d="M13 8h5v1h-5Z"/>
+      </g>
+      <g id="cursor24">
+        <path fill="#152443" d="M13 10H15V11H16V12H17V13H18V14H20V15H21V16H22V17H23V19H21V23H20V24H18V22H17V21H16V22H15V23H13Z"/>
+        <path fill="#FFCB36" d="M14 11H15V12H16V13H17V14H18V15H20V16H21V17H22V18H21V19H18V20H16V21H15V22H14ZM18 20H20V23H19V22H18Z"/>
+        <path fill="#FFF398" d="M14 11H15V22H14Z"/>
+        <path fill="#EF8123" d="M18 18H21V19H18ZM19 20H20V23H19Z"/>
+      </g>
+    </symbol>
+  </defs>
 </svg>
