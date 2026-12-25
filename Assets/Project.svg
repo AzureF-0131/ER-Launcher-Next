@@ -1,6 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>ErrorReportMain 项目文件</title>
-  <path d="M 16,4 H 36 L 53,21 V 54 Q 53,60 47,60 H 16 Q 10,60 10,54 V 10 Q 10,4 16,4 Z" fill="#6840B5"/>
-  <path d="M 36,4 L 53,21 H 40 Q 36,21 36,17 Z" fill="#DDC9FF"/>
-  <path d="M 21,31 H 42 M 21,40 H 42 M 21,49 H 33" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" shape-rendering="crispEdges">
+  <title>ER Launcher Next project (.ermproj)</title>
+  <g id="sheet">
+    <path fill="#F0F6FF" d="M1 0H18V1H19V2H20V3H21V4H22V5H23V6H24V7H25V8H26V29H1Z"/>
+    <path fill="#152443" d="M2 1H18V2H19V3H20V4H21V5H22V6H23V7H24V8H25V28H2Z"/>
+    <path fill="#FFFFFF" d="M4 3H16V10H23V26H4Z"/>
+    <path fill="#95B1D5" d="M21 10H23V26H4V24H21Z"/>
+    <path fill="#FFCB36" d="M17 2H18V3H19V4H20V5H21V6H22V7H23V8H24V9H17Z"/>
+  </g>
+  <g id="copy">
+    <path fill="#405987" d="M6 5h8v2h-8Z"/>
+    <path fill="#95B1D5" d="M6 9h7v2h-7Z"/>
+  </g>
+  <g id="dialog">
+    <path fill="#F0F6FF" d="M7 12h25v20h-25Z"/>
+    <path fill="#152443" d="M8 13h23v18h-23Z"/>
+    <path fill="#FFFFFF" d="M9 14h21v16h-21Z"/>
+    <path fill="#1854D4" d="M9 14h21v4h-21Z"/>
+    <path fill="#2784F9" d="M9 14h21v1h-21Z"/>
+    <path fill="#FFFFFF" d="M27 15h2v2h-2Z"/>
+    <path fill="#95B1D5" d="M29 18H30V30H9V29H29Z"/>
+    <path fill="#E83233" d="M14 19H17V20H19V22H20V25H19V27H17V28H14V27H12V25H11V22H12V20H14Z"/>
+    <path fill="#FFFFFF" d="M13 21H15V22H16V21H18V22H17V23H16V24H17V25H18V26H16V25H15V26H13V25H14V24H15V23H14V22H13Z"/>
+    <path fill="#405987" d="M22 21h5v1h-5Z"/>
+    <path fill="#95B1D5" d="M22 24h4v1h-4Z"/>
+  </g>
+  <!-- Pixel-aligned variants for the small Windows icon sizes. -->
+  <defs>
+    <symbol id="icon-16" viewBox="0 0 16 16">
+      <g id="sheet16">
+        <path fill="#F0F6FF" d="M0 0H10V1H11V2H12V3H13V15H0Z"/>
+        <path fill="#152443" d="M1 1H10V2H11V3H12V14H1Z"/>
+        <path fill="#FFFFFF" d="M2 2H8V5H11V13H2Z"/>
+        <path fill="#95B1D5" d="M10 5H11V13H2V12H10Z"/>
+        <path fill="#FFCB36" d="M9 2H10V3H11V4H9Z"/>
+        <path fill="#405987" d="M3 3h3v1h-3Z"/>
+      </g>
+      <g id="dialog16">
+        <path fill="#F0F6FF" d="M3 5h13v11h-13Z"/>
+        <path fill="#152443" d="M4 6h11v9h-11Z"/>
+        <path fill="#1854D4" d="M5 7h9v2h-9Z"/>
+        <path fill="#FFFFFF" d="M12 7h1v1h-1Z"/>
+        <path fill="#FFFFFF" d="M5 9h9v5h-9Z"/>
+        <path fill="#E83233" d="M7 9H10V10H11V13H10V14H7V13H6V10H7Z"/>
+        <path fill="#FFFFFF" d="M7 10H8V11H7ZM8 11H9V10H10V11H9V12H8ZM9 12H10V13H9ZM8 12V13H7V12Z"/>
+        <path fill="#405987" d="M12 10h1v1h-1Z"/>
+        <path fill="#95B1D5" d="M12 12h1v1h-1Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-20" viewBox="0 0 20 20">
+      <g id="sheet20">
+        <path fill="#F0F6FF" d="M0 0H12V1H13V2H14V3H15V4H16V18H0Z"/>
+        <path fill="#152443" d="M1 1H12V2H13V3H14V4H15V17H1Z"/>
+        <path fill="#FFFFFF" d="M2 2H10V6H14V16H2Z"/>
+        <path fill="#95B1D5" d="M13 6H14V16H2V15H13Z"/>
+        <path fill="#FFCB36" d="M11 2H12V3H13V4H14V5H11Z"/>
+        <path fill="#405987" d="M3 3h5v1h-5Z"/>
+        <path fill="#95B1D5" d="M3 5h4v1h-4Z"/>
+      </g>
+      <g id="dialog20">
+        <path fill="#F0F6FF" d="M4 7h16v13h-16Z"/>
+        <path fill="#152443" d="M5 8h14v11h-14Z"/>
+        <path fill="#1854D4" d="M6 9h12v2h-12Z"/>
+        <path fill="#FFFFFF" d="M6 11h12v7h-12Z"/>
+        <path fill="#E83233" d="M8 12H11V13H12V16H11V17H8V16H7V13H8Z"/>
+        <path fill="#FFFFFF" d="M8 13H9V14H8ZM9 14H10V13H11V14H10V15H9ZM10 15H11V16H10ZM9 15V16H8V15Z"/>
+        <path fill="#405987" d="M13 13h4v1h-4Z"/>
+        <path fill="#95B1D5" d="M13 15h3v1h-3Z"/>
+      </g>
+    </symbol>
+    <symbol id="icon-24" viewBox="0 0 24 24">
+      <g id="sheet24">
+        <path fill="#F0F6FF" d="M1 0H14V1H15V2H16V3H17V4H18V5H19V6H20V22H1Z"/>
+        <path fill="#152443" d="M2 1H14V2H15V3H16V4H17V5H18V6H19V21H2Z"/>
+        <path fill="#FFFFFF" d="M4 3H12V8H17V19H4Z"/>
+        <path fill="#95B1D5" d="M15 8H17V19H4V17H15Z"/>
+        <path fill="#FFCB36" d="M13 2H14V3H15V4H16V5H17V6H18V7H13Z"/>
+        <path fill="#405987" d="M5 4h6v1h-6Z"/>
+        <path fill="#95B1D5" d="M5 6h4v1h-4Z"/>
+      </g>
+      <g id="dialog24">
+        <path fill="#F0F6FF" d="M5 9h19v15h-19Z"/>
+        <path fill="#152443" d="M6 10h17v13h-17Z"/>
+        <path fill="#1854D4" d="M7 11h15v3h-15Z"/>
+        <path fill="#FFFFFF" d="M19 12h2v1h-2Z"/>
+        <path fill="#FFFFFF" d="M7 14h15v8h-15Z"/>
+        <path fill="#E83233" d="M10 15H14V16H15V20H14V21H10V20H9V16H10Z"/>
+        <path fill="#FFFFFF" d="M10 16H11V17H10ZM11 17H13V16H14V17H13V19H11ZM11 19V20H10V19ZM13 19H14V20H13Z"/>
+        <path fill="#405987" d="M16 16h4v1h-4Z"/>
+        <path fill="#95B1D5" d="M16 19h3v1h-3Z"/>
+      </g>
+    </symbol>
+  </defs>
 </svg>

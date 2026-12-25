@@ -50,4 +50,14 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Only publish the bundled projects, never user outputs saved alongside them. -->
+  <ItemGroup>
+    <None Include="LICENSE;docs\guide.md;docs\audio.md" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="docs\StartHere.txt" Link="README.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="examples\Sequential\Sequential.ermproj;examples\ThreeVotes\ThreeVotes.ermproj;examples\ThreeVotes\flow.cpp"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="Templates\CppFlow\PopupFlow.h" Link="examples\ThreeVotes\PopupFlow.h"
+          CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

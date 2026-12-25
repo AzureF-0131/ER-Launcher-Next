@@ -1,0 +1,48 @@
+{
+  "LogFolder": "",
+  "Mode": 1,
+  "Popups": [
+    {
+      "Address": "",
+      "Buttons": "翻面 Flip",
+      "CallName": "postcard",
+      "CannotBe": "",
+      "CustomIcon": null,
+      "ErrorCode": "",
+      "ErrorName": "",
+      "ErrorProgram": "",
+      "Function": 3,
+      "HideCloseButton": 0,
+      "Icon": "info",
+      "Infinite": false,
+      "MemoryAddress": "",
+      "MissingDll": "",
+      "Operate": "",
+      "RepeatCount": 1,
+      "Text": "你收到了一张来自月球的明信片。\r\nA postcard just arrived from the Moon.",
+      "Title": "月球邮局 · Moon Mail"
+    },
+    {
+      "Address": "",
+      "Buttons": "收藏 Keep",
+      "CallName": "message",
+      "CannotBe": "",
+      "CustomIcon": null,
+      "ErrorCode": "",
+      "ErrorName": "",
+      "ErrorProgram": "",
+      "Function": 3,
+      "HideCloseButton": 0,
+      "Icon": "info",
+      "Infinite": false,
+      "MemoryAddress": "",
+      "MissingDll": "",
+      "Operate": "",
+      "RepeatCount": 1,
+      "Text": "这里的星星很亮，但地球最亮。\r\nThe stars are bright up here, but Earth shines brightest.",
+      "Title": "致地球的你 · Dear Earthling"
+    }
+  ],
+  "UseRuntimeFolder": true,
+  "Version": 3
+}

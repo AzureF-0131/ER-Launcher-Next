@@ -1,0 +1,39 @@
+﻿ER Launcher Next  |  快速上手  ·  Quick start
+================================================
+
+解压整个文件夹，在 64 位 Windows 上打开 ER Launcher Next.exe。
+需要 .NET Framework 4.8。请将 ErrorReportMain.dll 留在启动器旁边。
+
+按 Ctrl+O 打开一个示例，再按 Ctrl+Shift+S 另存到自己的项目目录。
+
+  月球邮局    examples\Sequential\Sequential.ermproj
+  编辑第二个弹窗里的留言。按 Ctrl+Shift+B 生成 EXE，运行后点「翻面」读信。
+
+  登月任务    examples\ThreeVotes\ThreeVotes.ermproj
+  在编译设置中选择支持 C++17 的 MinGW-w64，按 Ctrl+Shift+B 编译。
+  回答五道题，至少三次选「是」就能登月。试着把 flow.cpp 里的 3 改为 4。
+
+分享可编辑的项目时请复制整个项目文件夹，保留 .ermproj 和配套的 flow.cpp。
+使用指南见 docs\guide.md，音频工具说明见 docs\audio.md。均可用记事本打开。
+
+------------------------------------------------
+
+Extract the whole folder and run ER Launcher Next.exe on 64-bit Windows.
+You need .NET Framework 4.8. Keep ErrorReportMain.dll beside the launcher.
+
+Press Ctrl+O to open an example, then Ctrl+Shift+S to save your own copy.
+
+  Moon Mail       examples\Sequential\Sequential.ermproj
+  Edit the second popup. Press Ctrl+Shift+B to build the player, run it,
+  then click Flip to read the back of your postcard.
+
+  Moon Mission    examples\ThreeVotes\ThreeVotes.ermproj
+  Select a MinGW-w64 toolchain with C++17 support and press Ctrl+Shift+B.
+  Run the player and answer five questions. Three Yes answers get you to
+  the Moon. Try changing the threshold from 3 to 4 in flow.cpp.
+
+To share an editable project, copy its entire folder, including the .ermproj
+and any flow.cpp file. Open docs\audio.md in Notepad for the audio tools
+guide in English. The full guide in docs\guide.md is in Chinese.
+
+https://github.com/AzureF-0131/ER-Launcher-Next
