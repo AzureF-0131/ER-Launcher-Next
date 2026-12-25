@@ -15,7 +15,7 @@ namespace ErrorReportLauncher
     /// </summary>
     internal static class PlayerRunner
     {
-        private const string DllName = "ErrorReportMain.dll";
+        private const string DllName = NativePopupLibrary.FileName;
         private static IntPtr _module;
 
         [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]

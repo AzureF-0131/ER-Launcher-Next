@@ -1,159 +1,108 @@
 # ER Launcher Next
 
-ER Launcher Next 用于在 Windows 上制作弹窗并生成独立的 EXE。可以让弹窗按顺序播放，也可以用 C++ 根据用户点击的按钮决定下一步。启动器还提供项目对比、日志查看和音频剪辑等工具。
+ER Launcher Next 是一款 Windows 弹窗编辑器。你可以按顺序编排弹窗，或用 C++ 根据用户的选择决定下一步。完成后生成一个可独立分发的 EXE。
 
-- **想直接生成可运行的 EXE**，打开 `ER Launcher Next.exe`，参阅[启动器使用指南](Launcher/README.md)。
-- **想在自己的程序中显示弹窗**，使用下面的 DLL 接入示例。公共头文件和 DLL 导入库适用于 C 和 C++，其他语言可以通过 C 接口调用。
+[使用指南](docs/guide.md) · [音频工具](docs/audio.md) · [从源码构建](#从源码构建) · [DLL 开发指南](native/README.md)
 
-## 在程序中使用 DLL
+## 第一次使用
 
-启动器使用的 `ErrorReportMain.dll` 提供经典系统错误样式、自定义弹窗和标准消息框。调用方可以读取用户按下的按钮，并负责提供错误信息、捕获异常、记录和恢复。
+启动器需要 **64 位 Windows 和 .NET Framework 4.8**。如果你下载的是仓库源码，请先[构建启动器](#从源码构建)。已有编译好的文件时，把 `ER Launcher Next.exe` 和 x64 版 `ErrorReportMain.dll` 放在同一目录，双击 EXE。
 
-选择与**调用进程**同架构的 DLL。链接导入库时，给工程添加 `include/` 包含目录和同架构的 `ErrorReportMain.lib`，运行时将 `ErrorReportMain.dll` 放在应用程序所在目录。
+| 选择项目类型 | 适合的场景 | 生成时需要 |
+| --- | --- | --- |
+| 顺序播放 | 按固定顺序展示一组提示，设置各自的重复次数 | 启动器旁的 x64 DLL |
+| C++ 流程 | 根据按钮选择进行分支、循环或计数 | 支持 C++17 的 MinGW-w64 工具链 |
 
-### C++
+### 生成第一个弹窗
+
+1. 选择「顺序播放」，编辑列表中的示例弹窗。
+2. 把弹窗类型改为「自定义窗口」，填写标题和正文，选择按钮并检查预览。
+3. 点「确定」回到主窗口。需要多个弹窗时，点「添加弹窗」，拖动左侧手柄调整顺序。
+4. 按 **Ctrl+S** 保存项目，再按 **Ctrl+Shift+B** 生成 EXE。运行这个 EXE 即可查看播放效果。
+
+生成的顺序播放器已内嵌 DLL，运行时需要 .NET Framework 4.8。要把项目交给别人继续编辑，请复制包含 `.ermproj` 的整个项目文件夹。
+
+### 根据按钮结果选择下一步
+
+新建「C++ 流程」项目，准备两个弹窗。把第一个设为带「是 / 否」按钮的标准消息框，调用名填 `confirm`。把第二个设为提示窗口，调用名填 `done`。将右侧代码替换为以下内容。
 
 ```cpp
-#include <ErrorReport.h>
+#include "PopupFlow.h"
 
-int main() {
-    DllMissingError(L"Demo.exe", L"MSVCP140.dll");
-    return 0;
-}
-```
-
-在仓库根目录打开 Visual Studio 的 x64 开发者命令提示符。完成[构建 DLL](#构建-dll)后，将上述代码保存为 `demo.cpp`，即可编译示例。命令会把示例 EXE 放在 DLL 旁边。
-
-```cmd
-cl /nologo /utf-8 /EHsc /Iinclude demo.cpp x64\Release\ErrorReportMain.lib /Fe:x64\Release\demo.exe
-```
-
-需要按运行时条件加载 DLL 时，用 `LoadLibraryW` 加载受信任的 DLL 路径，再用 `GetProcAddress` 查找函数。函数指针按对应公共头文件的签名声明，并使用 `__cdecl`。
-
-### C#
-
-```csharp
-using System.Runtime.InteropServices;
-
-internal static class Program
-{
-    [DllImport("ErrorReportMain.dll", CharSet = CharSet.Unicode,
-        ExactSpelling = true, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int CustomMessageBox(
-        string title, string text, string icon, string buttons);
-
-    private static void Main()
-    {
-        int answer = CustomMessageBox("保存文档", "是否保存更改？", "question", "yesnocancel");
-        System.Console.WriteLine(answer);
+void RunFlow() {
+    if (show("confirm") == YES) {
+        show("done");
     }
 }
 ```
 
-将调用项目明确设为 x64 或 x86，并选择相应的 DLL。这个示例返回 `6`（是）、`7`（否）或 `2`（取消）。
+在「编译设置」中选择 MinGW-w64 目录或其中的 `g++.exe`，点「测试编译环境」，通过后点「编译生成 EXE…」。工具链需包含 `windres.exe`、Windows 头文件和链接库。若同目录还有 `gdb.exe`，可按 **F5** 调试，按 **F10** 单步执行。
 
-### Python
+完整的按钮返回值、长代码编辑、导入源码包和调试快捷键见 [C++ 流程指南](docs/guide.md#cpp-flow)。
 
-将 DLL 放在脚本所在目录。DLL 位数要与运行脚本的 Python 解释器一致。
+## 常用操作
 
-```python
-import ctypes
-from pathlib import Path
+| 任务 | 入口 |
+| --- | --- |
+| 找回未保存的修改 | 「项目 → 恢复草稿…」，有修改时约每 15 秒保存一份本地草稿 |
+| 对比两个项目 | 「项目 → 对比项目…」，比较已保存的内容并导出 Markdown 报告 |
+| 批量改文案 | **Ctrl+H** 预览替换结果，确认后可以一次撤销 |
+| 编辑超过 4000 字符的流程 | **Ctrl+Alt+E** 打开长代码编辑器，应用修改后在主窗口保存 |
+| 修改播放器图标 | 「生成 → 导出的 EXE 图标」选择 `.ico` 文件 |
+| 查阅播放结果 | 「工具 → 播放日志查看器」，可筛选出错记录并导出 CSV |
+| 剪辑 WAV、制作提示音、查询 Windows 错误码、换算单位 | 直接打开「工具」菜单，无需创建项目 |
 
-dll_path = Path(__file__).resolve().with_name("ErrorReportMain.dll")
-dll = ctypes.CDLL(str(dll_path))
-dll.CustomError.argtypes = [ctypes.c_wchar_p] * 4 + [ctypes.c_int]
-dll.CustomError.restype = ctypes.c_int
+启动器支持简体中文和英文。首次启动时跟随系统显示语言，也可从「语言」菜单切换，重启后生效。
 
-choice = dll.CustomError("示例", "请选择一个操作。", "info", "继续|取消", 0)
-print(choice)  # 0 = 继续，1 = 取消，-1 = 关闭，-2 = 失败
+## 从源码构建
+
+在 Windows 上安装 .NET SDK 和 .NET Framework 4.8 开发人员工具包。构建顺序播放所需的 DLL 还需要 Visual Studio 或 Build Tools 的「使用 C++ 的桌面开发」工作负载。
+
+在 Visual Studio 开发者命令提示符中进入仓库根目录，依次执行以下命令。
+
+```cmd
+msbuild native\ErrorReportMain.vcxproj /m /p:Configuration=Release /p:Platform=x64
+dotnet build -c Release
 ```
 
-## 接口参考
+第一条命令生成 `native\bin\x64\Release\ErrorReportMain.dll`。第二条命令构建启动器，将已有的同配置 x64 DLL 复制到输出目录。
 
-通过 [`ErrorReport.h`](include/ErrorReport.h) 可包含全部五个接口。字符串参数使用 Windows 宽字符 `const wchar_t*`，返回值类型为 `int`。
+```text
+bin/Release/net48/
+├── ER Launcher Next.exe
+└── ErrorReportMain.dll
+```
 
-| 函数 | 参数顺序 | 用途 | 返回值 |
-| --- | --- | --- | --- |
-| `DllMissingError` | `ErrorProgram`、`MissingDll` | 显示缺少 DLL 的系统错误 | `IDOK`，显示失败为 `0` |
-| `ExeError` | `ErrorProgram`、`ErrorName`、`ErrorCode`、`Address` | 显示应用程序异常及出错地址 | `IDOK` 或 `IDCANCEL`，显示失败为 `0` |
-| `MemoryError` | `ErrorProgram`、`Operate`、`Address`、`CannotBe` | 显示内存访问错误 | `IDOK` 或 `IDCANCEL`，显示失败为 `0` |
-| `CustomError` | `Title`、`Text`、`Icon`、`Buttons`、`HideCloseButton` | 显示带自定义按钮文字的弹窗 | 从 `0` 开始的按钮索引、`-1`（关闭）或 `-2`（失败） |
-| `CustomMessageBox` | `Title`、`Text`、`Icon`、`Buttons` | 用标准 Windows 按钮组合显示消息框 | Windows 按钮 ID、`0`（显示失败）或 `-2`（按钮组合无效） |
+如果只开发启动器界面或 C++ 流程，可以单独运行 `dotnet build -c Release`。MinGW-w64 用于编译用户编写的流程。启动器本身使用 C# 和 WinForms。
 
-### 系统错误样式
+要构建带项目标记的本地测试版，可指定输出目录。下例会在「关于」中显示 `(beta: Project "Preview")`。
 
-前三个接口在标题栏显示「程序名 - 系统错误」或「程序名 - 应用程序错误」。空指针和空字符串会使用默认文本。
+```cmd
+dotnet build -c Release -o bin/Preview -p:LauncherBeta=true
+```
 
-| 参数 | 内容 | 默认值 |
-| --- | --- | --- |
-| `ErrorProgram` | 显示在标题栏的程序名 | `未知程序` |
-| `MissingDll` | 缺少的 DLL 或模块名 | `未知模块` |
-| `ErrorName` | 异常名称或编号 | `未知异常` |
-| `ErrorCode` | 附加错误码或描述 | `未知代码` |
-| `Address`（`ExeError`） | 出错地址 | `未知地址` |
-| `Operate`（`MemoryError`） | 指令地址 | `0x00000000` |
-| `Address`（`MemoryError`） | 被引用的内存地址 | `0x00000000` |
-| `CannotBe` | 访问类型，例如 `read` 或 `written` | `read` |
+### 运行测试
 
-### 自定义弹窗与标准消息框
-
-两个接口都接受标题、正文、系统图标和按钮设置。标题默认为「错误」，正文默认为空。`Icon` 可用 `error`、`warning`、`info`（也可写 `information`）、`question` 或 `none`，大小写均可。省略图标或使用 `none` 时，正文旁不显示图标。提示音由系统声音方案决定。
-
-**`CustomError`** 使用 `|` 分隔按钮，例如 `L"重试|取消"`。最多支持 8 个按钮，按输入顺序排成一行。未指定按钮时使用「确定」。按钮索引从左到右从 `0` 开始，`&` 可标记快捷键，显示字面上的 `&` 时写成 `&&`。正文较长时可以滚动阅读。
-
-| 操作 | 行为 |
-| --- | --- |
-| Enter | 激活默认按钮。第一个按钮是初始默认项 |
-| Esc | 允许关闭时选中最后一个按钮 |
-| X 或 Alt+F4 | 允许关闭时返回 `-1` |
-| `HideCloseButton` 为非零 | 隐藏关闭按钮并忽略关闭操作及 Esc |
-
-**`CustomMessageBox`** 接受 `ok`、`okcancel`、`abortretryignore`、`yesnocancel`、`yesno`、`retrycancel` 和 `canceltrycontinue`。默认使用 `ok`。按钮文字跟随 Windows 语言，可以在组合末尾加 `|help`。点击「帮助」会触发系统帮助事件，消息框会继续等待。
-
-常见 Windows 返回值为 `IDOK`（`1`）、`IDCANCEL`（`2`）、`IDYES`（`6`）和 `IDNO`（`7`）。其余组合返回 `IDABORT`、`IDRETRY`、`IDIGNORE`、`IDTRYAGAIN` 或 `IDCONTINUE`。
-
-### 导出名称与兼容调用
-
-[`ErrorReportMain.def`](ErrorReportMain.def) 固定了 x86 和 x64 的 C 导出名。旧的 `DLL_MISSING_ERROR`、`EXE_ERROR`、`MEMORY_ERROR`、`CUSTOM_ERROR` 和 `CUSTOM_MESSAGEBOX` 仍可作为别名调用。
-
-## 构建 DLL
-
-在 Windows 上安装带「使用 C++ 的桌面开发」工作负载的 Visual Studio 或 Build Tools，然后在开发者命令提示符中进入仓库根目录。DLL 工程使用 C++20、Unicode、UTF-8 和静态 CRT，公共头文件也可由 C17 调用。
+从仓库根目录打开 Windows PowerShell，运行以下示例。测试脚本位于 [tests/](tests/)，部分测试还需指定工具链或图标路径。
 
 ```powershell
-# x64
-msbuild ErrorReportMain.vcxproj /m /p:Configuration=Release /p:Platform=x64
-
-# x86
-msbuild ErrorReportMain.vcxproj /m /p:Configuration=Release /p:Platform=Win32
+$exe = '.\bin\Release\net48\ER Launcher Next.exe'
+.\tests\Test-ProjectLayout.ps1 -LauncherPath $exe
+.\tests\Test-Localization.ps1 -LauncherPath $exe
+.\tests\Test-Playback.ps1 -LauncherPath $exe
 ```
 
-也可以打开 [`ErrorReportMain.slnx`](ErrorReportMain.slnx) 在 Visual Studio 中构建。解决方案把 32 位平台写作 `x86`，直接构建 `.vcxproj` 时使用 `Win32`。
+## 目录结构
 
-| 架构 | Release 输出目录 | 文件 |
-| --- | --- | --- |
-| x64 | `x64\Release\` | `ErrorReportMain.dll`、`ErrorReportMain.lib`、`ErrorReportMain.pdb` |
-| x86 | `Release\` | `ErrorReportMain.dll`、`ErrorReportMain.lib`、`ErrorReportMain.pdb` |
-
-可用 `dumpbin /exports x64\Release\ErrorReportMain.dll` 检查导出名。x86 输出若出现等号，左侧是调用方使用的导出名。
-
-若要将弹窗直接编入自己的程序，可以编译 `src/` 中除 `dllmain.cpp` 外的实现文件，并定义 `ERRORREPORTMAIN_STATIC`。仓库中的 C++ 流程播放器使用这种方式。
-
-## 窗口外观与兼容性
-
-- 弹窗跟随**宿主程序**的 Windows 控件主题。需要使用当前系统主题时，在宿主 EXE 中加入 `Microsoft.Windows.Common-Controls` 6.0 manifest。启动器和生成的播放器已经包含相应声明。可参考[启动器的 manifest](Launcher/app.manifest)。
-- 自定义弹窗打开时按所属显示器的 DPI 布局。宿主声明的 DPI 感知方式也会影响显示效果。
-- DLL 工程以 Windows 7 所用的 Win32 API 级别为目标，通过运行时查找调用新版本的 DPI API，缺失时回退到 GDI。Windows 7 SP1 的实际运行情况仍需在目标机器验证。启动器和两类播放器的要求见[启动器指南](Launcher/README.md#运行要求)。
-
-## 仓库结构
-
-| 位置 | 内容 |
+| 路径 | 内容 |
 | --- | --- |
-| [`include/`](include/) | 公共头文件 |
-| [`src/`](src/) | 原生弹窗实现 |
-| [`ErrorReportMain.vcxproj`](ErrorReportMain.vcxproj) | DLL 构建配置 |
-| [`Launcher/`](Launcher/) | WinForms 启动器、项目文件和播放器生成 |
-| [`Launcher/CppFlow/`](Launcher/CppFlow/) | C++ 流程接口与原生播放器入口 |
+| [ERLauncherNext.csproj](ERLauncherNext.csproj) | 启动器工程，可直接用 Visual Studio 打开 |
+| [src/](src/) | 程序入口、主窗口、项目管理、弹窗编辑、播放和 C++ 流程 |
+| [src/Features/](src/Features/) | 项目对比、批量替换、长代码编辑器和独立工具 |
+| [Assets/](Assets/) | 启动器与项目图标、应用清单和资源 |
+| [Templates/CppFlow/](Templates/CppFlow/) | 导出 C++ 源码包时使用的接口和播放器模板 |
+| [native/](native/) | ErrorReportMain 原生 DLL 工程、公共头文件和 C++ 实现 |
+| [tests/](tests/) · [tools/](tools/) | 回归测试和开发辅助脚本 |
+| [docs/](docs/) | 启动器使用指南和音频工具说明 |
 
 本项目采用 [MIT 许可证](LICENSE)。

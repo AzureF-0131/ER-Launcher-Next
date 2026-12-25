@@ -13,20 +13,25 @@
     <Product>$(AssemblyName)</Product>
     <Version>2.3.2</Version>
     <RootNamespace>ErrorReportLauncher</RootNamespace>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest>Assets\app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\Launcher.ico</ApplicationIcon>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NativeDll>$(MSBuildProjectDirectory)\native\bin\x64\$(Configuration)\ErrorReportMain.dll</NativeDll>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <None Include="Assets\*.svg;$(ApplicationManifest)" />
     <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="$(RootNamespace).Assets.Launcher.ico" />
     <EmbeddedResource Include="Assets\Project.ico" LogicalName="$(RootNamespace).Assets.Project.ico" />
     <EmbeddedResource Include="Assets\PelicanPage.bin" LogicalName="$(RootNamespace).Assets.PelicanPage.bin" />
-    <EmbeddedResource Include="CppFlow\*" LogicalName="CppFlow/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\pch.h;..\framework.h;..\LICENSE" LogicalName="CppFlow/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\src\**\*.cpp" Exclude="..\src\dllmain.cpp"
+    <!-- 导出源码包及旧项目使用这些资源名，仓库路径可独立调整。 -->
+    <EmbeddedResource Include="Templates\CppFlow\*" LogicalName="CppFlow/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="native\pch.h;native\framework.h;LICENSE" LogicalName="CppFlow/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="native\src\**\*.cpp" Exclude="native\src\dllmain.cpp"
                       LogicalName="CppFlow/native/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\include\**\*.h"
+    <EmbeddedResource Include="native\include\**\*.h"
                       LogicalName="CppFlow/include/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
@@ -40,12 +45,9 @@
     </ItemGroup>
   </Target>
 
-  <!-- 如果已经构建了 C++ DLL，就把它复制到启动器输出目录，方便直接生成播放器。 -->
-  <Target Name="CopyErrorReportDll" AfterTargets="Build"
-          Condition="Exists('..\x64\$(Configuration)\ErrorReportMain.dll')">
-    <Copy SourceFiles="..\x64\$(Configuration)\ErrorReportMain.dll"
-          DestinationFolder="$(OutDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
+  <ItemGroup Condition="Exists('$(NativeDll)')">
+    <None Include="$(NativeDll)" Link="ErrorReportMain.dll"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
 </Project>
