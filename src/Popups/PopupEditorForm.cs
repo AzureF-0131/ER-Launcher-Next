@@ -926,7 +926,7 @@ namespace ErrorReportLauncher
                 }
             }
 
-            string? dllPath = FindDllPath();
+            string? dllPath = NativePopupLibrary.Find(AppContext.BaseDirectory);
             if (dllPath is null)
             {
                 MessageBox.Show(
@@ -940,7 +940,7 @@ namespace ErrorReportLauncher
                 return;
             }
 
-            if (!IsX64Dll(dllPath))
+            if (!NativePopupLibrary.IsX64(dllPath))
             {
                 MessageBox.Show(
                     this,
@@ -1031,69 +1031,6 @@ namespace ErrorReportLauncher
             }
 
             return config;
-        }
-
-        private static string? FindDllPath()
-        {
-            string baseDirectory = AppContext.BaseDirectory;
-            string localPath = Path.Combine(baseDirectory, "ErrorReportMain.dll");
-            if (File.Exists(localPath))
-            {
-                return localPath;
-            }
-
-            var directory = new DirectoryInfo(baseDirectory);
-            for (int i = 0; i < 8 && directory is not null; i++, directory = directory.Parent)
-            {
-                foreach (string configuration in new[] { "Release", "Debug" })
-                {
-                    string candidate = Path.Combine(
-                        directory.FullName, "x64", configuration, "ErrorReportMain.dll");
-                    if (File.Exists(candidate))
-                    {
-                        return candidate;
-                    }
-                }
-            }
-
-            return null;
-        }
-
-        private static bool IsX64Dll(string path)
-        {
-            try
-            {
-                using var stream = File.OpenRead(path);
-                using var reader = new BinaryReader(stream);
-                if (stream.Length < 0x40)
-                {
-                    return false;
-                }
-
-                stream.Seek(0x3C, SeekOrigin.Begin);
-                int peOffset = reader.ReadInt32();
-                if (peOffset <= 0 || peOffset + 6 > stream.Length)
-                {
-                    return false;
-                }
-
-                stream.Seek(peOffset, SeekOrigin.Begin);
-                if (reader.ReadUInt32() != 0x00004550)
-                {
-                    return false;
-                }
-
-                ushort machine = reader.ReadUInt16();
-                return machine == 0x8664;
-            }
-            catch (IOException)
-            {
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return false;
-            }
         }
 
         private static string GetDefaultLogFolder()

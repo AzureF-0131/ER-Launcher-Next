@@ -1,4 +1,6 @@
-# ER Launcher Next
+# ER Launcher Next 使用指南
+
+[返回首页](../README.md) · [项目管理](#管理项目) · [顺序播放](#顺序播放) · [C++ 流程](#cpp-flow) · [工具](#工具菜单) · [常见问题](#常见问题)
 
 启动器用于编辑弹窗并生成可单独发给别人的 EXE。打开 `ER Launcher Next.exe` 后，选择新项目的类型。
 
@@ -28,6 +30,7 @@ Windows 7 SP1 x64 可安装 .NET Framework 4.8。启动器及播放器在 Window
 | 新建项目 | Ctrl+N | 另开窗口选择项目类型 |
 | 打开项目… | Ctrl+O | 选择 `.ermproj`。不同类型的项目在另一个窗口打开 |
 | 最近打开的项目 | | 记录当前用户最近使用的 10 个项目，重新打开过的项目排到最前 |
+| 恢复草稿… | | 查看本机保存的草稿并选择要恢复的版本 |
 | 对比项目… | | 选择或拖入两个 `.ermproj`，查看差异或导出 Markdown 报告 |
 | 保存项目 | Ctrl+S | 首次保存时选择上级目录和项目名，之后保存到同一位置 |
 | 项目另存为… | Ctrl+Shift+S | 创建另一个项目文件夹 |
@@ -100,7 +103,7 @@ Windows 7 SP1 x64 可安装 .NET Framework 4.8。启动器及播放器在 Window
 | 错误码查询 | 输入 Win32 或 HRESULT 错误码，支持十进制、有符号数和 `0x` 十六进制。解释来自本机 Windows，可用消息及语言取决于系统。 |
 | 单位换算 | 支持长度、面积、体积、质量、温度、速度、时间、存储容量、传输速度、频率和角度。双击结果行切换目标单位。 |
 
-两个音频工具独立导出文件，不会改变弹窗的播放行为。采样格式、时长限制和试听方式见[音频工具说明](Features/Audio/Features.md)。
+两个音频工具独立导出文件，不会改变弹窗的播放行为。采样格式、时长限制和试听方式见[音频工具说明](audio.md)。
 
 ## 顺序播放
 
@@ -109,7 +112,7 @@ Windows 7 SP1 x64 可安装 .NET Framework 4.8。启动器及播放器在 Window
 3. 在「日志设置」中勾选「日志生成在运行文件夹」，或选择其他日志目录。含无限循环的组会禁用整组日志。
 4. 点「生成 EXE…」并选择输出位置。运行生成的播放器即可依次显示弹窗。要停止无限循环，可结束播放器进程。
 
-自定义窗口可以勾选常用按钮，也可以用 `|` 输入自定义文字，例如 `继续|稍后再说`，最多 8 个。留空时使用勾选项，没有勾选时使用「确定」。标准消息框通过下拉框选择 Windows 按钮组合，可勾选「显示帮助按钮」。完整的参数和返回值见 [DLL 接口参考](../README.md#接口参考)。
+自定义窗口可以勾选常用按钮，也可以用 `|` 输入自定义文字，例如 `继续|稍后再说`，最多 8 个。留空时使用勾选项，没有勾选时使用「确定」。标准消息框通过下拉框选择 Windows 按钮组合，可勾选「显示帮助按钮」。完整的参数和返回值见 [DLL 接口参考](../native/README.md#六个导出函数)。
 
 ### 播放日志
 
@@ -121,6 +124,8 @@ Windows 7 SP1 x64 可安装 .NET Framework 4.8。启动器及播放器在 Window
 如果 DLL 返回调用失败（例如 `-2`），播放器会提示错误并停止播放，包括无限循环。启用日志时，失败记录在 `Error` 字段中。
 
 选用其他日志目录时，生成的播放器会保存该目录的绝对路径。复制给别人运行时，使用运行文件夹通常更方便，并应将 EXE 放到有写入权限的位置。
+
+<a id="cpp-flow"></a>
 
 ## C++ 流程
 
@@ -189,25 +194,6 @@ void RunFlow() {
 
 单步运行到 `show()` 调用时，弹窗会按项目配置显示。选择按钮后，流程继续到下一个可暂停的位置。
 
-## 从仓库构建启动器
-
-需要能构建 `net48` 的 .NET SDK 和相应的 .NET Framework 4.8 引用程序集。自行构建顺序播放所需的 DLL 时，也需要[原生 DLL 构建工具](../README.md#构建-dll)。
-
-在 Visual Studio 开发者命令提示符中进入仓库根目录并执行以下命令。
-
-```powershell
-msbuild ErrorReportMain.vcxproj /m /p:Configuration=Release /p:Platform=x64
-dotnet build Launcher/ErrorReportLauncher.csproj -c Release
-```
-
-运行 `Launcher\bin\Release\net48\ER Launcher Next.exe`。构建时会尝试将 `x64\Release\ErrorReportMain.dll` 复制到输出目录。分发启动器时，将这两个文件放在同一目录。
-
-生成供测试的中间版本时，加上 `-p:LauncherBeta=true` 并指定输出目录。下面的构建会在「关于」窗口的版本号后显示 `(beta: Project "AboutLayout")`，其中项目标记取自输出目录的名称。
-
-```powershell
-dotnet build Launcher/ErrorReportLauncher.csproj -c Release -o Launcher/bin/AboutLayout -p:LauncherBeta=true
-```
-
 ## 常见问题
 
 | 情况 | 检查方式 |
@@ -220,4 +206,4 @@ dotnet build Launcher/ErrorReportLauncher.csproj -c Release -o Launcher/bin/Abou
 | C++ 工具链测试失败 | 查看诊断，确认所选目录中的 MinGW-w64 配套文件齐全 |
 | 编译成功，运行时提示找不到弹窗 | 检查 `show()` 使用的调用名和实际定义是否一致。使用完整导入包时核对该包的 `popups.cpp` |
 
-关于 DLL 的接口、导出和原生构建，见[项目首页](../README.md)。
+开发者可参阅[从源码构建启动器](../README.md#从源码构建)和 [DLL 开发指南](../native/README.md)。

@@ -11,6 +11,7 @@
 **/Win32/
 **/bin/
 **/obj/
+/artifacts/
 /Release/
 /Debug/
 /ErrorReportMain/

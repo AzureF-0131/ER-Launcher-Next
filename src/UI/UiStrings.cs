@@ -432,7 +432,7 @@ namespace ErrorReportLauncher
         public static string DllLocationInstruction =>
             UiLanguage.Choose("请先构建 x64 Release 版本的 DLL，并把 DLL 放在启动器同目录，", "Build the x64 Release DLL and put it beside the launcher, ");
         public static string AlternateDllLocation =>
-            UiLanguage.Choose("或者放在项目的 x64\\Release 目录。", "or in the project's x64\\Release folder.");
+            UiLanguage.Choose(@"或者放在项目的 native\bin\x64\Release 目录。", @"or in the project's native\bin\x64\Release folder.");
         public static string WrongDllArchitectureIntro =>
             UiLanguage.Choose("找到的 ErrorReportMain.dll 不是 x64 版本。\n\n", "The selected ErrorReportMain.dll is not x64.\n\n");
         public static string UseX64DllInstruction =>
