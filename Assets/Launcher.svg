@@ -1,88 +1,71 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="256" height="256" shape-rendering="crispEdges">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="256" height="256">
   <title>ER Launcher Next</title>
-  <g id="outline">
-    <path fill="#F0F6FF" d="M2 1H28V2H29V3H30V24H29V25H28V26H2V25H1V24H0V3H1V2H2Z"/>
-    <path fill="#F0F6FF" d="M17 12H19V13H20V14H21V15H22V16H24V17H25V18H26V19H28V20H29V21H30V22H31V23H32V25H31V26H28V27H29V30H28V31H27V32H25V31H24V30H23V29H20V30H19V31H17V30H16V13H17Z"/>
-  </g>
-  <g id="window">
-    <path fill="#152443" d="M2 2H28V3H29V24H28V25H2V24H1V3H2Z"/>
-    <path fill="#FFFFFF" d="M2 3h26v21h-26Z"/>
-    <path fill="#95B1D5" d="M27 3H28V24H2V23H27Z"/>
-    <path fill="#1854D4" d="M3 4h24v5h-24Z"/>
-    <path fill="#2784F9" d="M3 4h24v1h-24Z"/>
-    <path fill="#FFFFFF" d="M23 5h1v1h-1ZM25 5h1v1h-1ZM24 6h1v1h-1ZM23 7h1v1h-1ZM25 7h1v1h-1Z"/>
-  </g>
-  <g id="message">
-    <path fill="#E83233" d="M8 11H13V12H15V14H16V19H15V21H13V22H8V21H6V19H5V14H6V12H8Z"/>
-    <path fill="#FFFFFF" d="M7 13H9V14H10V15H11V14H12V13H14V15H13V16H12V17H13V18H14V20H12V19H11V18H10V19H9V20H7V18H8V17H9V16H8V15H7Z"/>
-    <path fill="#405987" d="M18 11h7v1h-7Z"/>
-    <path fill="#95B1D5" d="M21 13h3v1h-3Z"/>
-  </g>
-  <g id="pointer">
-    <path fill="#152443" d="M17 13H19V14H20V15H21V16H22V17H24V18H25V19H26V20H28V21H29V22H30V23H31V25H28V26H27V27H28V30H27V31H25V30H24V29H23V27H22V28H20V29H19V30H17Z"/>
-    <path fill="#FFCB36" d="M18 14H19V15H20V16H21V17H22V18H24V19H25V20H26V21H28V22H29V23H30V24H28V25H25V26H26V27H27V30H25V29H24V27H23V26H21V27H20V28H19V29H18Z"/>
-    <path fill="#FFF398" d="M18 14H19V29H18Z"/>
-    <path fill="#EF8123" d="M28 23H30V24H28ZM28 24V25H25V26H24V24ZM25 26H26V27H25ZM26 27H27V30H25V29H26Z"/>
-  </g>
-  <!-- Pixel-aligned variants for the small Windows icon sizes. -->
   <defs>
-    <symbol id="icon-16" viewBox="0 0 16 16">
-      <g id="outline16">
-        <path fill="#F0F6FF" d="M1 0H14V1H15V12H14V13H1V12H0V1H1Z"/>
-        <path fill="#F0F6FF" d="M9 5H10V6H11V7H12V8H13V9H14V10H15V11H16V15H15V16H13V15H11V16H9V15H8V6H9Z"/>
+    <path id="arrow" d="M20.05 20.23C19.81 18.88 21.24 17.85 22.45 18.49L44.93 30.75C46.26 31.47 46 33.45 44.51 33.79L37.16 35.48L41.76 42.02C42.39 42.93 42.18 44.17 41.27 44.8L39.04 46.37C38.14 47 36.89 46.78 36.26 45.88L31.58 39.2L27.42 45.37C26.57 46.64 24.61 46.22 24.34 44.71Z"/>
+    <path id="frame" d="M1 8A4 4 0 0 1 5 4H40A4 4 0 0 1 44 8V34A4 4 0 0 1 40 38H5A4 4 0 0 1 1 34Z"/>
+    <linearGradient id="title" gradientUnits="userSpaceOnUse" x1="4" y1="3" x2="35" y2="21">
+      <stop offset="0" stop-color="#0D84D1"/>
+      <stop offset="1" stop-color="#074295"/>
+    </linearGradient>
+    <linearGradient id="surface" gradientUnits="userSpaceOnUse" x1="4" y1="12" x2="22" y2="44">
+      <stop offset="0" stop-color="#35D0FF"/>
+      <stop offset="0.5" stop-color="#159FEC"/>
+      <stop offset="1" stop-color="#0760CC"/>
+    </linearGradient>
+    <linearGradient id="mark" gradientUnits="userSpaceOnUse" x1="9" y1="19" x2="14" y2="32">
+      <stop offset="0" stop-color="#087BCE"/>
+      <stop offset="1" stop-color="#004AA8"/>
+    </linearGradient>
+    <linearGradient id="pointer" gradientUnits="userSpaceOnUse" x1="23" y1="18" x2="36" y2="45">
+      <stop offset="0" stop-color="#FFF48A"/>
+      <stop offset="0.5" stop-color="#FFCA33"/>
+      <stop offset="1" stop-color="#FF981A"/>
+    </linearGradient>
+    <filter id="ambient" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.55"/>
+    </filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="0.45"/>
+    </filter>
+    <clipPath id="bounds"><use xlink:href="#frame" fill="white"/></clipPath>
+    <g id="cursor">
+      <g clip-path="url(#bounds)">
+        <g filter="url(#ambient)" transform="translate(0 .85)" opacity=".44">
+          <use xlink:href="#arrow" fill="#061D4B"/>
+        </g>
+        <g filter="url(#contact)" opacity=".22">
+          <use xlink:href="#arrow" fill="#061D4B"/>
+        </g>
       </g>
-      <g id="window16">
-        <path fill="#152443" d="M1 1h13v11h-13Z"/>
-        <path fill="#FFFFFF" d="M2 2h11v9h-11Z"/>
-        <path fill="#1854D4" d="M2 2h11v3h-11Z"/>
-        <path fill="#FFFFFF" d="M11 3h1v1h-1Z"/>
-        <path fill="#E83233" d="M4 6H7V7H8V10H7V11H4V10H3V7H4Z"/>
-        <path fill="#FFFFFF" d="M4 7h1v1H4ZM6 7h1v1H6ZM5 8h1v1H5ZM4 9h1v1H4ZM6 9h1v1H6Z"/>
-      </g>
-      <g id="cursor16">
-        <path fill="#152443" d="M9 6H10V7H11V8H12V9H13V10H14V11H15V12H16V13H15V15H13V14H11V15H9Z"/>
-        <path fill="#FFCB36" d="M10 8H11V9H12V10H13V11H14V12H12V13H11V14H10ZM13 13H14V14H13Z"/>
-      </g>
-    </symbol>
-    <symbol id="icon-20" viewBox="0 0 20 20">
-      <g id="outline20">
-        <path fill="#F0F6FF" d="M1 0H17V1H18V15H17V16H1V15H0V1H1Z"/>
-        <path fill="#F0F6FF" d="M11 7H12V8H13V9H14V10H15V11H16V12H17V13H18V14H19V15H20V18H19V19H18V20H14V19H13V20H11V19H10V8H11Z"/>
-      </g>
-      <g id="window20">
-        <path fill="#152443" d="M1 1h16v14h-16Z"/>
-        <path fill="#FFFFFF" d="M2 2h14v12h-14Z"/>
-        <path fill="#1854D4" d="M2 2h14v4h-14Z"/>
-        <path fill="#FFFFFF" d="M13 3h2v2h-2Z"/>
-        <path fill="#E83233" d="M5 7H8V8H10V13H8V14H5V13H3V8H5Z"/>
-        <path fill="#FFFFFF" d="M4 8H5V9H4ZM5 9H6V10H5ZM8 8H9V9H8ZM8 9V10H7V9ZM6 10H7V11H6ZM7 11H8V12H7ZM6 11V12H5V11ZM5 12V13H4V12ZM8 12H9V13H8Z"/>
-      </g>
-      <g id="cursor20">
-        <path fill="#152443" d="M11 8H12V9H13V10H14V11H15V12H16V13H17V14H18V15H19V16H20V17H17V18H18V19H17V20H15V19H14V18H13V19H11Z"/>
-        <path fill="#FFCB36" d="M12 10H13V11H14V12H15V13H16V14H17V15H18V16H15V17H13V18H12ZM15 17H16V18H17V19H15Z"/>
-        <path fill="#EF8123" d="M15 15H17V16H15Z"/>
-      </g>
-    </symbol>
-    <symbol id="icon-24" viewBox="0 0 24 24">
-      <g id="outline24">
-        <path fill="#F0F6FF" d="M1 1H21V2H22V18H21V19H1V18H0V2H1Z"/>
-        <path fill="#F0F6FF" d="M13 9H15V10H16V11H17V12H18V13H20V14H21V15H22V16H23V17H24V19H23V20H22V23H21V24H17V22H16V23H15V24H13V23H12V10H13Z"/>
-      </g>
-      <g id="window24">
-        <path fill="#152443" d="M1 2h20v16h-20Z"/>
-        <path fill="#FFFFFF" d="M2 3h18v14h-18Z"/>
-        <path fill="#1854D4" d="M2 3h18v4h-18Z"/>
-        <path fill="#FFFFFF" d="M16 3h1v1H16ZM18 3h1v1H18ZM17 4h1v1H17ZM16 5h1v1H16ZM18 5h1v1H18Z"/>
-        <path fill="#E83233" d="M6 8H9V9H11V11H12V14H11V16H9V17H6V16H4V14H3V11H4V9H6Z"/>
-        <path fill="#FFFFFF" d="M5 10H6V11H7V12H8V11H9V10H10V12H9V13H10V15H9V14H8V13H7V14H6V15H5V13H6V12H5Z"/>
-        <path fill="#405987" d="M13 8h5v1h-5Z"/>
-      </g>
-      <g id="cursor24">
-        <path fill="#152443" d="M13 10H15V11H16V12H17V13H18V14H20V15H21V16H22V17H23V19H21V23H20V24H18V22H17V21H16V22H15V23H13Z"/>
-        <path fill="#FFCB36" d="M14 11H15V12H16V13H17V14H18V15H20V16H21V17H22V18H21V19H18V20H16V21H15V22H14ZM18 20H20V23H19V22H18Z"/>
-        <path fill="#FFF398" d="M14 11H15V22H14Z"/>
-        <path fill="#EF8123" d="M18 18H21V19H18ZM19 20H20V23H19Z"/>
-      </g>
-    </symbol>
+      <use xlink:href="#arrow" fill="url(#pointer)"/>
+    </g>
+    <!-- Simplified artwork for small ICO frames. -->
+    <g id="compact">
+      <rect x="0" y="3" width="45" height="36" rx="4.5" fill="url(#surface)"/>
+      <path d="M0 7.5A4.5 4.5 0 0 1 4.5 3H40.5A4.5 4.5 0 0 1 45 7.5V12H0Z" fill="url(#title)"/>
+      <circle cx="7.5" cy="7.5" r="1.9" fill="white"/>
+      <circle cx="13.5" cy="7.5" r="1.9" fill="white" opacity="0.75"/>
+      <circle cx="19.5" cy="7.5" r="1.9" fill="white" opacity="0.52"/>
+      <circle cx="10.5" cy="25.5" r="7.85" fill="url(#mark)"/>
+      <path d="M7.5 22.5L13.5 28.5M13.5 22.5L7.5 28.5" fill="none" stroke="white" stroke-width="3.15" stroke-linecap="round"/>
+      <use xlink:href="#cursor"/>
+    </g>
+    <symbol id="icon-16" viewBox="0 0 48 48"><use xlink:href="#compact"/></symbol>
+    <symbol id="icon-20" viewBox="0 0 48 48"><use xlink:href="#compact"/></symbol>
+    <symbol id="icon-24" viewBox="0 0 48 48"><use xlink:href="#compact"/></symbol>
   </defs>
+  <g id="window">
+    <use xlink:href="#frame" fill="url(#surface)"/>
+    <path d="M1 8A4 4 0 0 1 5 4H40A4 4 0 0 1 44 8V13H1Z" fill="url(#title)"/>
+    <g id="controls">
+      <circle cx="6.5" cy="8.5" r="1.5" fill="white" opacity="0.98"/>
+      <circle cx="11.5" cy="8.5" r="1.5" fill="white" opacity="0.72"/>
+      <circle cx="16.5" cy="8.5" r="1.5" fill="white" opacity="0.46"/>
+    </g>
+    <g id="message">
+      <circle cx="11.5" cy="25.5" r="6.5" fill="url(#mark)"/>
+      <path d="M9.4 23.4L13.6 27.6M13.6 23.4L9.4 27.6" fill="none" stroke="white" stroke-width="2.05" stroke-linecap="round"/>
+    </g>
+  </g>
+  <use xlink:href="#cursor"/>
 </svg>
