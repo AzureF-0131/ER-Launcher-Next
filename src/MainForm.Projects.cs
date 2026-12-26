@@ -62,6 +62,7 @@ namespace ErrorReportLauncher
             });
             menu.Items.AddRange(new ToolStripItem[] { project, _editMenu, _generateMenu, CreateToolsMenu(), CreateLanguageMenu(), CreateHelpMenu() });
             MainMenuStrip = menu;
+            menu.HandleCreated += (_, _) => QueueWindowRedraw();
             Controls.Add(menu);
         }
 
@@ -209,7 +210,7 @@ namespace ErrorReportLauncher
             _saveAndExitItem.Enabled = !_flowPage.IsCompiling;
             ConfigureWorkflowMenus(mode);
             UpdateProjectTitle();
-            QueueWorkspaceRedraw();
+            QueueWindowRedraw();
         }
 
         internal void ApplyProject(LauncherProject project, string path)
