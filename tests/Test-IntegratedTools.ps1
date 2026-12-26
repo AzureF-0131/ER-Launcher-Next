@@ -50,16 +50,27 @@ try {
         $zh = $mode -eq 'Sequential'
         (LauncherType 'UiLanguage').GetField('_useChinese',$static).SetValue($null,$zh)
         $form = $create.Invoke(@($openWindow))
+        $projectPath = $null
         try {
             $menu = $form.MainMenuStrip.Items
             Assert ($menu[0].DropDownItems['compareProjects'].Enabled -and !$menu[1].Enabled) 'Start menu'
             foreach ($name in 'playbackLog','wave','chime','errorLookup','measurements') {
                 Assert ($menu['tools'].DropDownItems[$name].Enabled) "Unavailable before opening a project: $name"
             }
-            $main.GetMethod('ChooseProjectMode',$private).Invoke($form,@([Enum]::Parse((LauncherType 'ProjectMode'),$mode)))
+            if ($mode -eq 'CppFlow') {
+                $path = Join-Path ([IO.Path]::GetTempPath()) ('erm-tools-' + [Guid]::NewGuid().ToString('N') + '.ermproj')
+                $projectPath = $main.GetMethod('CreateCppProject',$private).Invoke($form,@($path.PSObject.BaseObject))
+            } else {
+                $main.GetMethod('ChooseProjectMode',$private).Invoke($form,@([Enum]::Parse((LauncherType 'ProjectMode'),$mode)))
+            }
             $edit = $menu[1].DropDownItems
             Assert ($edit['replacePopups'].Enabled -and $edit['replacePopups'].ShortcutKeys -eq 'Control,H') 'Replace menu'
-            Assert (($null -ne $edit['longSource']) -eq !$zh) 'Wrong editor availability'
+            $open = $edit['openInEditor']
+            Assert (($null -ne $open) -eq ($mode -eq 'CppFlow')) 'Wrong external editor menu availability'
+            if ($mode -eq 'CppFlow') {
+                $shortcut = [Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Alt -bor [Windows.Forms.Keys]::E
+                Assert ($open.Enabled -and $open.ShortcutKeys -eq $shortcut) 'Missing external editor shortcut'
+            }
             $rows = ReadField $form '_popups'
             $rows[0].ErrorProgram = 'Example.exe'
             $custom = $entry.Clone()
@@ -85,13 +96,11 @@ try {
             Assert ($restore.Invoke($form,@($false))) 'Undo before preview'
             Assert ($prepare.Invoke($form,@('Example','',$true,2)).Occurrences -eq 1) 'Case sensitive removal'
             $names = @('replacePopups','compareProjects','playbackLog','wave','chime','errorLookup','measurements')
-            if (!$zh) { $names += 'longSource' }
             foreach ($name in $names) {
                 $body = switch ($name) {
                     'replacePopups' { [Activator]::CreateInstance((LauncherType 'ReplacementPage'),@($form)) }
                     'compareProjects' { [Activator]::CreateInstance((LauncherType 'ProjectComparisonPage'),[object[]](,$null)) }
                     'playbackLog' { (LauncherType 'PlaybackLog')::Create($null) }
-                    'longSource' { [Activator]::CreateInstance((LauncherType 'LongSourcePage'),@($form)) }
                     'errorLookup' { (LauncherType 'ErrorLookup')::Create() }
                     'measurements' { $units::Create() }
                     default { (LauncherType 'AudioTools')::Create($name) }
@@ -178,7 +187,16 @@ try {
                     $window.Dispose()
                 }
             }
-        } finally { $form.Dispose() }
+        } finally {
+            $form.Dispose()
+            if ($projectPath) {
+                $folder = [IO.Path]::GetDirectoryName($projectPath)
+                [IO.File]::Delete($projectPath)
+                [IO.File]::Delete((Join-Path $folder 'flow.cpp'))
+                [IO.File]::Delete((Join-Path $folder 'PopupFlow.h'))
+                [IO.Directory]::Delete($folder)
+            }
+        }
     }
 } finally { [IO.File]::Delete($log) }
 Write-Output 'Integrated tools passed.'

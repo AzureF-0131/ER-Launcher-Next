@@ -59,7 +59,11 @@ namespace ErrorReportLauncher
             Controls.Add(_workspace);
             BuildMenuBar();
             Shown += (_, _) => QueueWorkspaceRedraw();
-            Activated += (_, _) => QueueWorkspaceRedraw();
+            Activated += (_, _) =>
+            {
+                if (_projectMode == ProjectMode.CppFlow && !_restoringProject) _flowPage.CheckProjectSource();
+                QueueWorkspaceRedraw();
+            };
             ResizeEnd += (_, _) => QueueWorkspaceRedraw();
             FormWindowState previousState = WindowState;
             Resize += (_, _) =>
@@ -192,7 +196,7 @@ namespace ErrorReportLauncher
             choices.SetColumnSpan(header, 2);
 
             var sequence = NewButton(UiStrings.SequentialMode, () => ChooseProjectMode(ProjectMode.Sequential), LauncherAction.ChooseSequential);
-            var cpp = NewButton(UiStrings.CppFlowMode, () => ChooseProjectMode(ProjectMode.CppFlow), LauncherAction.ChooseCpp);
+            var cpp = NewButton(UiStrings.CppFlowMode, StartCppProject, LauncherAction.ChooseCpp);
             sequence.Dock = cpp.Dock = DockStyle.Fill;
             choices.Controls.Add(sequence, 0, 1);
             choices.Controls.Add(cpp, 0, 2);
@@ -425,6 +429,12 @@ namespace ErrorReportLauncher
             }
             if (editor.ShowDialog(this) == DialogResult.OK && editor.Result is not null)
             {
+                if (rename is { CallCount: > 0 } && !_flowPage.MatchesRenameSource(rename.OriginalCode))
+                {
+                    MessageBox.Show(this, UiStrings.FlowChangedRetry, UiStrings.RenamePopupCall,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 ApplyPopupEdit(index, editor.Result, rename);
             }
         }

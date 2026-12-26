@@ -27,13 +27,6 @@ namespace ErrorReportLauncher
             return item;
         }
 
-        internal void ShowLongSourceEditor()
-        {
-            if (SourceFlowPage is null) return;
-            this.RecordAction(LauncherAction.EditLongSource);
-            OpenTool(UiStrings.OpenLongSource, () => new LongSourcePage(this));
-        }
-
         private ToolStripMenuItem CreateToolsMenu()
         {
             var tools = new ToolStripMenuItem(Choose("工具(&T)", "&Tools")) { Name = "tools" };

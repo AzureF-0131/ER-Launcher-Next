@@ -12,7 +12,7 @@ using static ErrorReportLauncher.UiTheme;
 
 namespace ErrorReportLauncher
 {
-    internal sealed class CppFlowPage : UserControl
+    internal sealed partial class CppFlowPage : UserControl
     {
         private const int EditorLimit = 4000;
         private const string CompilerSettingsKey = @"Software\ErrorReportMain\Launcher";
@@ -23,7 +23,7 @@ namespace ErrorReportLauncher
         private readonly CppCodeEditor _template = new CppCodeEditor();
         private readonly Label _codeWarning = NewLabel(UiStrings.CodeLimitWarning(EditorLimit));
         private readonly TextBox _source = new TextBox { ReadOnly = true };
-        private readonly Button _refresh = new Button();
+        private readonly Button _openEditor;
         private readonly Button _restoreTemplate = new Button();
         private readonly Button _clearCode = new Button();
         private readonly Button _exportPackage;
@@ -45,7 +45,6 @@ namespace ErrorReportLauncher
         private string _otherLanguageTemplate = string.Empty;
         private string _draft = string.Empty;
         private string? _projectFlowPath;
-        private string? _externalSourcePath;
         private string? _importedPackageDirectory;
         private Dictionary<string, string>? _savedPackage;
         private Dictionary<string, string>? _lastDraftPackage;
@@ -53,35 +52,13 @@ namespace ErrorReportLauncher
         private bool _loadingCode;
         private bool _compiling;
 
-        private bool IsDefaultTemplate => !HasImportedSource && (_draft == _defaultTemplate || _draft == _otherLanguageTemplate);
-        private bool HasImportedSource => _externalSourcePath is not null || _importedPackageDirectory is not null || _savedPackage is not null;
-        private bool NeedsImportConfirmation => HasImportedSource || _template.CanUndo || _template.CanRedo ||
-            (!IsDefaultTemplate && _draft.Length != 0 && _draft != ProjectFlowBaseline);
+        private bool IsDefaultTemplate => !UsesImportedPopupDefinitions && (_draft == _defaultTemplate || _draft == _otherLanguageTemplate);
 
         public event EventHandler? ProjectChanged;
         public event EventHandler? SourceReplaced;
         public event EventHandler? CompilingChanged;
         public event EventHandler? PopupSelectionChanged;
         public bool IsCompiling => _compiling;
-        internal string FullProjectCode => _draft;
-        internal bool IsLinkedSource(string path) =>
-            string.Equals(path, _projectFlowPath, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(path, _externalSourcePath, StringComparison.OrdinalIgnoreCase);
-
-        internal void ApplyFullProjectCode(string expected, string updated)
-        {
-            if (_compiling || expected != _draft || CodeForOutput() != expected)
-                throw new IOException(UiStrings.FlowSourceConflict);
-            updated = CppFlowProject.NormalizeCode(updated);
-            SourceDocument.Validate(updated);
-            if (_draft == updated) return;
-            // Update the complete draft, retaining its package, external path and disk baseline.
-            DisplayCode(updated);
-            SetStatus(UiStrings.SourceApplied);
-            ProjectChanged?.Invoke(this, EventArgs.Empty);
-            SourceReplaced?.Invoke(this, EventArgs.Empty);
-        }
-
         public bool HasTextInputFocus => _template.ContainsFocus || _compiler.ContainsFocus;
         public int SelectedPopupIndex => _grid.SelectedRows.Count > 0 ? _grid.SelectedRows[0].Index : -1;
         public string? ProjectFlowBaseline { get; private set; }
@@ -90,16 +67,21 @@ namespace ErrorReportLauncher
         public CppPopupRename PreparePopupRename(string oldName, string newName)
         {
             if (UsesImportedPopupDefinitions) throw new InvalidOperationException(UiStrings.RenameInSourcePackage);
-            if (CodeForOutput() != _draft) throw new InvalidOperationException(UiStrings.RenameReloadSource);
+            CheckProjectSource();
+            if (_sourceIssue) throw new IOException(UiStrings.SourceSyncFailed);
             return CppPopupRename.Create(_draft, oldName, newName);
         }
 
-        public bool MatchesRenameSource(string code) => _draft == code ||
-            (IsDefaultTemplate && (code == _defaultTemplate || code == _otherLanguageTemplate));
+        public bool MatchesRenameSource(string code)
+        {
+            CheckProjectSource();
+            return !_sourceIssue && (_draft == code ||
+                (IsDefaultTemplate && (code == _defaultTemplate || code == _otherLanguageTemplate)));
+        }
 
         public void ApplyPopupRenameCode(string code)
         {
-            if (_draft != code) DisplayCode(code);
+            if (_draft != code) ReplaceFlowCode(code);
         }
 
         public CppFlowPage(IReadOnlyList<PopupDefinition> popups, Action add, Action<int> edit, Action<int> copy,
@@ -204,16 +186,9 @@ namespace ErrorReportLauncher
             var codeTitle = SectionHeader(UiStrings.CppFlowCode, "");
             codeTitle.Margin = new Padding(3, 0, 3, 0);
             codeHeader.Controls.Add(codeTitle, 0, 0);
-            string limit = UiStrings.CodeLimitTitle(EditorLimit) + " · ";
-            var sourceLink = new LinkLabel
-            {
-                Name = "longSource", AutoSize = true, Text = limit + UiStrings.OpenLongSource,
-                LinkArea = new LinkArea(limit.Length, UiStrings.OpenLongSource.Length),
-                LinkColor = UseSystemColors ? SystemColors.HotTrack : Accent, ForeColor = MutedInk,
-                Anchor = AnchorStyles.Right, Margin = new Padding(3, 0, 3, 0)
-            };
-            sourceLink.LinkClicked += (_, _) => (FindForm() as MainForm)?.ShowLongSourceEditor();
-            codeHeader.Controls.Add(sourceLink, 1, 0);
+            _sourceState.LinkClicked += (_, _) => FlushProjectSource();
+            codeHeader.Controls.Add(_sourceState, 1, 0);
+            ShowSourceState();
             right.Controls.Add(codeHeader, 0, 0);
             var codeSurface = new Panel
             {
@@ -231,26 +206,14 @@ namespace ErrorReportLauncher
             _clearCode.BindAction(LauncherAction.ClearCode);
             _clearCode.Click += (_, _) =>
             {
-                string warning = HasImportedSource
-                    ? UiStrings.ConfirmClearImportedCode
-                    : UiStrings.ConfirmClearCode;
-                if (ConfirmDiscard(_clearCode.Text, warning))
-                {
-                    ClearCode();
-                }
+                if (ConfirmDiscard(_clearCode.Text, UiStrings.ConfirmClearCode)) ClearCode();
             };
             _restoreTemplate.Text = UiStrings.ResetTemplate;
             StyleButton(_restoreTemplate);
             _restoreTemplate.BindAction(LauncherAction.RestoreTemplate);
             _restoreTemplate.Click += (_, _) =>
             {
-                string warning = HasImportedSource
-                    ? UiStrings.ConfirmResetImportedTemplate
-                    : UiStrings.ConfirmResetTemplate;
-                if (ConfirmDiscard(_restoreTemplate.Text, warning))
-                {
-                    RestoreTemplate();
-                }
+                if (ConfirmDiscard(_restoreTemplate.Text, UiStrings.ConfirmResetTemplate)) RestoreTemplate();
             };
             _exportPackage = NewButton(UiStrings.ExportCppPackage, ExportPackage, LauncherAction.ExportPackage);
             var codeActions = NewButtons(_exportPackage, _restoreTemplate, _clearCode);
@@ -274,12 +237,11 @@ namespace ErrorReportLauncher
             paths.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             paths.Controls.Add(buildHeader, 0, 0);
             paths.SetColumnSpan(buildHeader, 3);
-            _refresh.Text = UiStrings.ReloadSource;
-            StyleButton(_refresh);
-            _refresh.BindAction(LauncherAction.RefreshSource);
-            _refresh.Click += (_, _) => RefreshSource();
-            AddPathRow(paths, 1, UiStrings.FlowSource, _source,
-                NewButtons(NewButton(UiStrings.ImportCppFile, SelectSource, LauncherAction.ImportSource), _refresh));
+            _openEditor = NewButton(UiStrings.OpenInEditor, OpenInEditor);
+            _openEditor.Name = "openInEditor";
+            _sourceTips.SetToolTip(_openEditor, UiStrings.OpenEditorHint);
+            AddPathRow(paths, 1, UiStrings.FlowSource, _source, NewButtons(_openEditor));
+            _syncTimer.Tick += (_, _) => PollProjectSource();
             AddPathRow(paths, 2, UiStrings.CompilerPath, _compiler,
                 NewButtons(NewButton(UiStrings.ChooseFolder, SelectCompilerFolder, LauncherAction.ChooseCompilerFolder), NewButton(UiStrings.ChooseGExe, SelectCompilerFile, LauncherAction.ChooseCompilerFile)));
 
@@ -357,9 +319,10 @@ namespace ErrorReportLauncher
             var names = _popups.Select(popup => popup.CallName);
             _defaultTemplate = CppFlowProject.NormalizeCode(CppFlowProject.GenerateTemplate(names, UiLanguage.IsChinese));
             _otherLanguageTemplate = CppFlowProject.NormalizeCode(CppFlowProject.GenerateTemplate(names, !UiLanguage.IsChinese));
-            if (followingTemplate)
+            // Opening a template written in the other UI language must not rewrite it.
+            if (followingTemplate && !IsDefaultTemplate)
             {
-                DisplayCode(_defaultTemplate);
+                ReplaceFlowCode(_defaultTemplate);
             }
             else
             {
@@ -387,7 +350,7 @@ namespace ErrorReportLauncher
             };
             menu.DropDownItems.AddRange(new ToolStripItem[]
             {
-                new ToolStripSeparator(), undo, redo, MenuItemForButton(_refresh),
+                new ToolStripSeparator(), undo, redo,
             });
         }
 
@@ -405,8 +368,9 @@ namespace ErrorReportLauncher
         {
             if (project.Mode == ProjectMode.CppFlow || _projectFlowPath is not null || !IsDefaultTemplate)
             {
-                // Save As can back up the draft when the original flow has conflicting edits.
-                project.FlowCode = createFolder && _draft == ProjectFlowBaseline ? CodeForOutput() : _draft;
+                // Save As can back up the local version even during a conflict.
+                if (createFolder) CheckProjectSource();
+                project.FlowCode = _draft;
             }
             project.PackagePath = _importedPackageDirectory;
             project.FlowPackage = _savedPackage;
@@ -416,14 +380,13 @@ namespace ErrorReportLauncher
         {
             SetProjectSource(project);
             DisplayCode(project.FlowCode ?? _defaultTemplate);
-            SetStatus(UiStrings.ProjectOpened);
+            SetStatus(project.Mode == ProjectMode.CppFlow ? UiStrings.FlowEditorHint : UiStrings.ProjectOpened);
         }
 
         public void CaptureDraft(ProjectDraft draft)
         {
             CaptureProject(draft.Settings, createFolder: false);
             draft.FlowCode = draft.Settings.FlowCode;
-            draft.ExternalSourcePath = _externalSourcePath;
             draft.FlowBaseline = ProjectFlowBaseline;
             draft.PackagePath = _importedPackageDirectory;
             if (_importedPackageDirectory is string directory && Directory.Exists(directory))
@@ -443,15 +406,13 @@ namespace ErrorReportLauncher
 
         public void RestoreDraft(ProjectDraft draft, LauncherProject? original)
         {
-            _projectFlowPath = original?.UsesProjectFolder == true ? original.FlowSourcePath : null;
-            ProjectFlowBaseline = _projectFlowPath is null ? null : draft.FlowBaseline;
-            _externalSourcePath = draft.ExternalSourcePath;
+            BindProjectSource(original, draft.FlowBaseline);
             // Only reconnect to a live package if it still matches the recovered files.
             // Detached snapshots are saved into a new folder, leaving external edits intact.
-            _importedPackageDirectory = PackageMatchesDraft(draft) ? draft.PackagePath : null;
+            _importedPackageDirectory = original?.PackagePath == draft.PackagePath && PackageMatchesDraft(draft)
+                ? draft.PackagePath : null;
             _savedPackage = _importedPackageDirectory is null ? draft.FlowPackage : null;
             _lastDraftPackage = _importedPackageDirectory is null ? null : draft.FlowPackage;
-            _source.Text = _externalSourcePath ?? _projectFlowPath ?? string.Empty;
             DisplayCode(draft.FlowCode ?? _defaultTemplate);
             SetStatus(_savedPackage is null ? UiStrings.ProjectDraftRestored : UiStrings.DraftPackageRestored);
         }
@@ -487,10 +448,7 @@ namespace ErrorReportLauncher
 
         private void SetProjectSource(LauncherProject project)
         {
-            _projectFlowPath = project.UsesProjectFolder ? project.FlowSourcePath : null;
-            ProjectFlowBaseline = _projectFlowPath is null ? null : project.FlowCode;
-            _externalSourcePath = project.UsesProjectFolder ? null : project.FlowSourcePath;
-            _source.Text = _externalSourcePath ?? _projectFlowPath ?? string.Empty;
+            BindProjectSource(project, project.FlowCode);
             _importedPackageDirectory = project.PackagePath;
             _savedPackage = project.FlowPackage;
             _lastDraftPackage = null;
@@ -499,18 +457,9 @@ namespace ErrorReportLauncher
         private Dictionary<string, string>? GetPackageFiles() => _importedPackageDirectory is string directory
             ? CppFlowProject.ReadPackage(directory) : _savedPackage;
 
-        private string CodeForOutput()
-        {
-            if (_externalSourcePath is not null || _projectFlowPath is null || !File.Exists(_projectFlowPath))
-            {
-                return _draft;
-            }
-            return CppFlowProject.ResolveProjectCode(_draft, ProjectFlowBaseline, CppFlowProject.ReadCode(_projectFlowPath));
-        }
-
         private void EditCode()
         {
-            if (_loadingCode)
+            if (_loadingCode || _template.ReadOnly)
             {
                 return;
             }
@@ -525,6 +474,7 @@ namespace ErrorReportLauncher
                 return;
             }
             _draft = edited;
+            ScheduleSourceWrite();
             _codeWarning.Visible = false;
             UpdateActions();
             ProjectChanged?.Invoke(this, EventArgs.Empty);
@@ -554,8 +504,7 @@ namespace ErrorReportLauncher
                 {
                     ApplyTemplatePresentation();
                 }
-                _codeWarning.Text = _draft.Length > SourceDocument.Limit
-                    ? UiStrings.ExternalEditorWarning : UiStrings.CodeLimitWarning(EditorLimit);
+                _codeWarning.Text = UiStrings.CodeLimitWarning(EditorLimit);
                 _codeWarning.Visible = truncated;
                 UpdateActions();
             }
@@ -574,13 +523,12 @@ namespace ErrorReportLauncher
 
         private void UpdateActions()
         {
-            bool imported = HasImportedSource;
             bool hasDefinitions = _importedPackageDirectory is not null || _savedPackage is not null || _popups.Count > 0;
             bool hasCompiler = !string.IsNullOrWhiteSpace(_compiler.Text);
             bool hasCode = !string.IsNullOrWhiteSpace(_draft);
-            _refresh.Enabled = _source.TextLength > 0;
+            _openEditor.Enabled = CanOpenInEditor;
             _restoreTemplate.Enabled = !IsDefaultTemplate || _draft != _defaultTemplate;
-            _clearCode.Enabled = _draft.Length > 0 || imported;
+            _clearCode.Enabled = _draft.Length > 0 || UsesImportedPopupDefinitions;
             _exportPackage.Enabled = hasDefinitions;
             _probe.Enabled = !_compiling && hasCompiler;
             _debug.Enabled = _build.Enabled = !_compiling && hasCompiler && hasDefinitions && hasCode;
@@ -605,11 +553,7 @@ namespace ErrorReportLauncher
 
         private void ClearCode()
         {
-            DetachSource();
-            DisplayCode(string.Empty);
-            SetStatus(UiStrings.CodeCleared);
-            ProjectChanged?.Invoke(this, EventArgs.Empty);
-            SourceReplaced?.Invoke(this, EventArgs.Empty);
+            ResetFlow(string.Empty, UiStrings.CodeCleared);
             _template.Focus();
         }
 
@@ -631,7 +575,8 @@ namespace ErrorReportLauncher
             }
             try
             {
-                string exported = CppFlowProject.Create(dialog.SelectedPath, _popups, CodeForOutput(), GetPackageFiles());
+                if (!FlushProjectSource()) return;
+                string exported = CppFlowProject.Create(dialog.SelectedPath, _popups, _draft, GetPackageFiles());
                 SetStatus(UiStrings.PackageExported, exported);
             }
             catch (Exception error)
@@ -640,103 +585,27 @@ namespace ErrorReportLauncher
             }
         }
 
-        private void SelectSource()
-        {
-            using var dialog = new OpenFileDialog { Filter = UiStrings.CppFileFilter, FileName = "flow.cpp" };
-            if (dialog.ShowDialog(this) == DialogResult.OK &&
-                (!NeedsImportConfirmation || ConfirmDiscard(UiStrings.ImportCppFile, UiStrings.ConfirmImportSource)))
-            {
-                ReadSource(dialog.FileName, refreshed: false);
-            }
-        }
+        private void RestoreTemplate() => ResetFlow(_defaultTemplate, UiStrings.TemplateRestored);
 
-        private void RefreshSource()
+        private void ResetFlow(string code, string status)
         {
-            if (_source.TextLength == 0 || !ConfirmDiscard(_refresh.Text, UiStrings.ConfirmReloadSource))
-            {
-                return;
-            }
-            if (_externalSourcePath is string originalPath)
-            {
-                ReadSource(originalPath, refreshed: true);
-            }
-            else if (_projectFlowPath is string projectPath)
-            {
-                ReadProjectSource(projectPath);
-            }
-        }
-
-        private void ReadProjectSource(string path)
-        {
-            try
-            {
-                string code = CppFlowProject.ReadCode(path);
-                ProjectFlowBaseline = code;
-                DisplayCode(code);
-                SetStatus(UiStrings.ProjectFlowReloaded, path);
-                SourceReplaced?.Invoke(this, EventArgs.Empty);
-            }
-            catch (Exception error)
-            {
-                SetStatus(UiStrings.ReadProjectSourceFailed, error.Message, error: true);
-            }
-        }
-
-        private void RestoreTemplate()
-        {
-            DetachSource();
-            DisplayCode(_defaultTemplate);
-            SetStatus(UiStrings.TemplateRestored);
-            ProjectChanged?.Invoke(this, EventArgs.Empty);
-            SourceReplaced?.Invoke(this, EventArgs.Empty);
-        }
-
-        private void DetachSource()
-        {
-            _externalSourcePath = null;
-            _source.Text = _projectFlowPath ?? string.Empty;
             _importedPackageDirectory = null;
             _savedPackage = null;
             _lastDraftPackage = null;
+            ReplaceFlowCode(code);
+            SetStatus(status);
         }
 
-        private bool ConfirmDiscard(string title, string message) =>
-            MessageBox.Show(this, message, title, MessageBoxButtons.OKCancel,
-                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
-
-        private void ReadSource(string path, bool refreshed)
+        private bool ConfirmDiscard(string title, string message)
         {
-            if (_externalSourcePath is null && string.Equals(path, _projectFlowPath, StringComparison.OrdinalIgnoreCase))
-            {
-                ReadProjectSource(path);
-                return;
-            }
-            try
-            {
-                string code = CppFlowProject.ReadCode(path);
-                string? package = CppFlowProject.FindPackage(path);
-                _externalSourcePath = path;
-                _source.Text = path;
-                _importedPackageDirectory = package;
-                _savedPackage = null;
-                _lastDraftPackage = null;
-                DisplayCode(code);
-                SetStatus(refreshed ? UiStrings.ImportedSourceReloaded : UiStrings.SourceImported, path);
-                ProjectChanged?.Invoke(this, EventArgs.Empty);
-                SourceReplaced?.Invoke(this, EventArgs.Empty);
-            }
-            catch (DecoderFallbackException)
-            {
-                SetStatus(UiStrings.ReadSourceFailed, UiStrings.Utf8SourceRequired, error: true);
-            }
-            catch (IOException error) when (refreshed && (error is FileNotFoundException || error is DirectoryNotFoundException))
-            {
-                SetStatus(UiStrings.OriginalSourceNotFound, UiStrings.OriginalSourceMissingHelp, error: true);
-            }
-            catch (Exception error)
-            {
-                SetStatus(UiStrings.ReadSourceFailed, error.Message, error: true);
-            }
+            if (!FlushProjectSource()) return false;
+            string before = _draft;
+            if (MessageBox.Show(this, message, title, MessageBoxButtons.OKCancel,
+                    MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return false;
+            CheckProjectSource();
+            if (!_sourceIssue && _draft == before) return true;
+            SetStatus(UiStrings.FlowChangedRetry, error: true);
+            return false;
         }
 
         private static string ReadCompilerPreference()
@@ -820,7 +689,8 @@ namespace ErrorReportLauncher
                     output = dialog.FileName;
                 }
                 bool replaceExisting = File.Exists(output);
-                string code = CodeForOutput();
+                if (!FlushProjectSource()) return;
+                string code = _draft;
                 compiledCode = code;
                 string? packageDirectory = _importedPackageDirectory;
                 var savedPackage = _savedPackage;

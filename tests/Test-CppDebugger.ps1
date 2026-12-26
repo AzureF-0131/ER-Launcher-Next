@@ -153,7 +153,8 @@ try {
             $source = $debuggerType.GetField('_source', $flags).GetValue($dialog)
             $status = $debuggerType.GetField('_status', $flags).GetValue($dialog)
             $expected = $assembly.GetType('ErrorReportLauncher.UiStrings').GetProperty('DebugFlowCompleted').GetValue($null)
-            Require ($source.Text.TrimEnd() -ceq $shortFlow.TrimEnd()) 'The debugger replaced the flow source with generated code.'
+            # RichEdit exposes LF even when the PowerShell fixture was checked out with CRLF.
+            Require ($source.Text.TrimEnd() -ceq $shortFlow.Replace("`r`n", "`n").TrimEnd()) 'The debugger replaced the flow source with generated code.'
             Require ($status.Text -ceq $expected) 'The debugger did not report normal completion.'
             Write-Output "$command out of RunFlow skipped the generated entry point and displayed normal completion."
         } finally {

@@ -164,34 +164,64 @@ namespace ErrorReportLauncher
         {
             try
             {
-                ProjectDraft draft = lease.Read();
-                draft.Settings.ValidateSettings();
-                LauncherProject? original = FindDraftOriginal(draft);
-                ClearDraft();
-                _restoringProject = true;
-                try
-                {
-                    ApplyProjectSettings(draft.Settings);
-                    _flowPage.RestoreDraft(draft, original);
-                    SetProjectLocation(original, original is null ? null : draft.ProjectPath);
-                    ChooseProjectMode(draft.Settings.Mode);
-                    _projectChanged = true;
-                    UpdateProjectTitle();
-                }
-                finally { _restoringProject = false; }
-                if (original is not null) RecentProjects.Record(draft.ProjectPath!);
-                _draftLease = lease;
-                if (original is null && draft.ProjectPath is not null)
-                {
-                    MessageBox.Show(this, UiStrings.DraftOriginalChanged, UiStrings.RecoverProjectDraft,
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
+                string? path = RestoreDraftCore(lease, previous =>
+                    SelectProjectDestination(previous, false, UiStrings.RestoreCppDraftTitle));
+                if (path is not null) RecentProjects.Record(path);
             }
-            catch (Exception error) when (ProjectDraftStore.IsStorageError(error) || error is ArgumentException || error is Win32Exception)
+            catch (Exception error) when (ProjectDraftStore.IsStorageError(error) || error is ArgumentException ||
+                error is Win32Exception || error is NotSupportedException)
             {
                 lease.Dispose();
                 ReportDraftError(error);
             }
+        }
+
+        private string? RestoreDraftCore(ProjectDraftStore.Lease lease, Func<string?, string?> selectFolder)
+        {
+            ProjectDraft draft = lease.Read();
+            draft.Settings.ValidateSettings();
+            LauncherProject? original = FindDraftOriginal(draft);
+            if (draft.Settings.Mode == ProjectMode.CppFlow && original?.UsesProjectFolder != true)
+            {
+                // Preserve the draft if creation fails or the user cancels. A detached
+                // snapshot must never write to an external path recorded by an older build.
+                using (lease)
+                {
+                    string? destination = selectFolder(draft.ProjectPath);
+                    if (string.IsNullOrEmpty(destination)) return null;
+                    draft.Settings.FlowCode = draft.FlowCode ?? original?.FlowCode;
+                    draft.Settings.FlowPackage = draft.FlowPackage ?? original?.FlowPackage;
+                    string path = SaveCppFolder(draft.Settings, destination!);
+                    LoadProject(draft.Settings, path);
+                    lease.Delete();
+                    return path;
+                }
+            }
+            ClearDraft();
+            _restoringProject = true;
+            try
+            {
+                ApplyProjectSettings(draft.Settings);
+                _flowPage.RestoreDraft(draft, original);
+                if (draft.Settings.Mode == ProjectMode.CppFlow) _flowPage.CheckProjectSource();
+                SetProjectLocation(original, original is null ? null : draft.ProjectPath);
+                ChooseProjectMode(draft.Settings.Mode);
+                _projectChanged = true;
+                UpdateProjectTitle();
+            }
+            finally
+            {
+                _restoringProject = false;
+                _updatePopupMenuActions?.Invoke();
+            }
+            _draftLease = lease;
+            if (draft.Settings.Mode == ProjectMode.CppFlow) SyncDraftAfterSourceReplacement();
+            if (original is null && draft.ProjectPath is not null)
+            {
+                MessageBox.Show(this, UiStrings.DraftOriginalChanged, UiStrings.RecoverProjectDraft,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            return _projectPath;
         }
 
         private static LauncherProject? FindDraftOriginal(ProjectDraft draft)

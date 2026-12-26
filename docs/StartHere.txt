@@ -13,6 +13,10 @@
   在编译设置中选择支持 C++17 的 MinGW-w64，按 Ctrl+Shift+B 编译。
   回答五道题，至少三次选「是」就能登月。试着把 flow.cpp 里的 3 改为 4。
 
+新建 C++ 项目时，先选择上级目录并输入项目名。代码框自动写入项目的 flow.cpp。
+按 Ctrl+Alt+E 在 Windows「打开方式」中选择编辑器，保存后代码框会自动更新。
+超过 4000 字符时，代码框只读，请用外部编辑器修改。按 Ctrl+S 保存项目设置。
+
 分享可编辑的项目时请复制整个项目文件夹，保留 .ermproj 和配套的 flow.cpp。
 使用指南见 docs\guide.md，音频工具说明见 docs\audio.md。均可用记事本打开。
 
@@ -31,6 +35,12 @@ Press Ctrl+O to open an example, then Ctrl+Shift+S to save your own copy.
   Select a MinGW-w64 toolchain with C++17 support and press Ctrl+Shift+B.
   Run the player and answer five questions. Three Yes answers get you to
   the Moon. Try changing the threshold from 3 to 4 in flow.cpp.
+
+To start a C++ project, choose a parent folder and enter a project name.
+The launcher writes code edits directly to the project's flow.cpp. Press
+Ctrl+Alt+E to choose an editor in the Windows Open with dialog. Save the
+file there to update the launcher preview. For code over 4,000 characters,
+the preview is read-only. Press Ctrl+S in the launcher to save project settings.
 
 To share an editable project, copy its entire folder, including the .ermproj
 and any flow.cpp file. Open docs\audio.md in Notepad for the audio tools
