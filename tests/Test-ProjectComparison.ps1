@@ -32,6 +32,25 @@ function Get-PageField([string]$Field) {
     ,$tools.GetField($Field,$private).GetValue($page)
 }
 
+function Get-PageBounds($control) {
+    $page.RectangleToClient($control.RectangleToScreen($control.ClientRectangle))
+}
+
+function Assert-ComparisonView([bool]$HasChanges) {
+    $page.PerformLayout()
+    if ($empty.Visible -eq $HasChanges -or $grid.Visible -ne $HasChanges -or $preview.Visible -ne $HasChanges) {
+        throw "Wrong empty state, grid or preview visibility for $($grid.RowCount) changes."
+    }
+    if ($HasChanges) {
+        $list = Get-PageBounds $grid
+        $detail = Get-PageBounds $preview
+        if ($list.Height -le $grid.ColumnHeadersHeight -or $detail.Height -le 0 -or
+            $list.IntersectsWith($detail) -or !$page.ClientRectangle.Contains($list) -or !$page.ClientRectangle.Contains($detail)) {
+            throw "Clipped or overlapping differences and preview: $list, $detail."
+        }
+    }
+}
+
 function Wait-ForCompletion {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     while ((Get-PageField '_running') -and $watch.ElapsedMilliseconds -lt 5000) {
@@ -114,41 +133,74 @@ try {
         $font = [Drawing.Font]::new('Microsoft YaHei UI',9)
         try {
             $page.Font = $font
-            $page.Size = [Drawing.Size]::new(760,430)
+            $page.Size = [Drawing.Size]::new(800,460)
             $page.CreateControl()
             $grid = Get-PageField '_grid'
-            $inputs = Get-PageField '_inputs'
             $fields = Get-PageField '_projectFields'
-            if ($fields[0].Parent.Left -ne $fields[1].Parent.Left) { throw 'Path fields not aligned.' }
-            $compare = $inputs[1].Controls[1]
-            $export = $inputs[1].Controls[2]
+            $compare = Get-PageField '_compare'
+            $export = Get-PageField '_export'
+            $names = Get-PageField '_names'
+            $empty = $page.Controls.Find('comparisonEmpty',$true)[0]
+            $preview = $page.Controls.Find('comparisonPreview',$true)[0]
+            $footer = $tools.BaseType.GetProperty('Footer',$private).GetValue($page)
+            if (!$footer.Contains($export) -or !$footer.Contains((Get-PageField '_status')) -or
+                !$footer.Contains((Get-PageField '_cancel'))) { throw 'Incomplete comparison footer.' }
             if ($fields[0].Text -ne $source -or $compare.Enabled -or $export.Enabled -or $grid.RowCount -or
-                $grid.Height -lt 115) { throw "Unexpected initial state, height $($grid.Height)." }
+                !$names.Checked -or !$fields[0].ReadOnly -or !$fields[1].ReadOnly) { throw 'Unexpected initial state.' }
+            Assert-ComparisonView $false
             Drop-Projects $page @($second)
             if ($fields[1].Text -ne $second -or !$compare.Enabled) { throw 'Right hand file not accepted.' }
+            Assert-ComparisonView $false
+            $left = Get-PageBounds $fields[0]
+            $right = Get-PageBounds $fields[1]
+            if ($left.Right -gt $right.Left -or $left.Top -ge $right.Bottom -or $right.Top -ge $left.Bottom) {
+                throw "Project fields should be side by side: $left, $right."
+            }
+            foreach ($field in $fields) {
+                $bounds = Get-PageBounds $field
+                for ($parentControl = $field.Parent; $parentControl -ne $page; $parentControl = $parentControl.Parent) {
+                    if (!(Get-PageBounds $parentControl).Contains($bounds)) { throw "Clipped project path: $bounds." }
+                }
+            }
             $compare.PerformClick()
             Wait-ForCompletion
             if ($grid.RowCount -ne $diff.Rows.Count -or !$export.Enabled) { throw (Get-PageField '_status').Text }
+            Assert-ComparisonView $true
+            $side = Get-PageField '_left'
+            $image = $side.GetType().GetField('_icon',$private).GetValue($side)
+            $text = $side.GetType().GetField('_text',$private).GetValue($side)
             foreach ($row in $grid.Rows) {
                 $grid.CurrentCell = $row.Cells[0]
                 if ($row.Cells[2].Value.Contains($icon.Substring(0,100))) { throw 'Image data in visible row.' }
+                $change = $grid.Selected[4]
+                if ($change.BeforeIcon) {
+                    if (!$image.Visible -or !$image.Image -or $text.Visible) { throw 'Missing icon preview.' }
+                } elseif (!$text.Visible -or $image.Visible -or $image.Image -or $text.Text -cne $change.Before) {
+                    throw 'Text preview does not match the selected change.'
+                }
             }
-            $canvas = [Drawing.Bitmap]::new(760,430)
+            $page.Size = [Drawing.Size]::new(1080,620)
+            Assert-ComparisonView $true
+            $canvas = [Drawing.Bitmap]::new($page.Width,$page.Height)
             try { $page.DrawToBitmap($canvas,$page.ClientRectangle) }
             finally { $canvas.Dispose() }
-            $inputs[1].Controls[0].Checked = $false
+            $names.Checked = $false
             if ($grid.RowCount -or $export.Enabled) { throw 'Stale results after changing pairing.' }
+            Assert-ComparisonView $false
             $compare.PerformClick()
             Wait-ForCompletion
             if ($grid.RowCount -ne $byIndex.Rows.Count) { throw 'Pairing did not change.' }
+            Assert-ComparisonView $true
             Drop-Projects $page @($second,$source)
             if ($fields[0].Text -ne $second -or $fields[1].Text -ne $source -or $export.Enabled) {
                 throw 'Dropping a pair did not clear previous results.'
             }
+            Assert-ComparisonView $false
             Drop-Projects $fields[0] @($source)
             $compare.PerformClick()
             Wait-ForCompletion
             if ($grid.RowCount -or !$export.Enabled) { throw 'Identical projects should have no differences.' }
+            Assert-ComparisonView $false
         } finally { $page.Dispose(); $font.Dispose() }
     }
     $language.SetValue($null,$false)
