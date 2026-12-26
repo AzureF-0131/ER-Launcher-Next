@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
@@ -57,38 +58,47 @@ namespace ErrorReportLauncher
                 Choose("传输速度","Transfer rate"), Choose("频率","Frequency"), Choose("角度","Angle")
             };
             var families = Units();
-            var panel = Panel(0, 0, 100, 0);
-            var family = new ComboBox { Name = "family", AccessibleName = Choose("类别", "Category"), DropDownStyle = ComboBoxStyle.DropDownList, Width = 148 };
+            var page = new ToolPage();
+            var layout = Columns(46, 54);
+            var left = Panel(0, 100);
+            left.Margin = new Padding(0, 0, 12, 0);
+            var family = Dropdown("family", Choose("类别", "Category"));
             family.Items.AddRange(types);
-            var from = new ComboBox { Name = "from", AccessibleName = Choose("原单位", "From"), DropDownStyle = ComboBoxStyle.DropDownList, Width = 102 };
-            var to = new ComboBox { Name = "to", AccessibleName = Choose("目标单位", "To"), DropDownStyle = ComboBoxStyle.DropDownList, Width = 102 };
-            var input = new TextBox { Name = "input", AccessibleName = Choose("数值", "Value"), Width = 170, Text = "1", MaxLength = 50 };
+            var from = Dropdown("from", Choose("原单位", "From"));
+            var to = Dropdown("to", Choose("目标单位", "To"));
+            var input = new TextBox { Name = "input", Text = "1", MaxLength = 50 };
             var result = Label("");
             result.Name = "result";
-            var font = new System.Drawing.Font("Consolas", 15, System.Drawing.FontStyle.Bold);
+            result.Dock = DockStyle.Fill;
+            result.AutoSize = false;
+            result.TextAlign = ContentAlignment.TopLeft;
+            var font = new Font("Consolas", 16, FontStyle.Bold);
             result.Font = font;
             result.ForeColor = UiTheme.Accent;
             result.Disposed += (_, _) => font.Dispose();
             var note = Status("");
-            var table = new ListView
-            {
-                Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true,
-                HideSelection = false, HeaderStyle = ColumnHeaderStyle.Nonclickable,
-                MultiSelect = false, BorderStyle = BorderStyle.FixedSingle
-            };
-            table.Columns.Add(Choose("单位","Unit"), 145);
-            table.Columns.Add(Choose("结果","Result"), 380, HorizontalAlignment.Right);
-            table.Resize += (_, _) => table.Columns[1].Width = Math.Max(150,table.ClientSize.Width - table.Columns[0].Width - 28);
+            var original = Status("");
+            original.AutoSize = false;
+            original.Dock = DockStyle.Fill;
+            original.AutoEllipsis = true;
+            original.TextAlign = ContentAlignment.BottomLeft;
+            var table = new ResultGrid { Name = "conversions" };
+            table.Configure((Choose("单位", "Unit"), 32), (Choose("换算值", "Value"), 68));
+            table.Columns[1].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            table.Columns[1].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            foreach (DataGridViewColumn column in table.Columns)
+                column.SortMode = DataGridViewColumnSortMode.NotSortable;
             string value = "";
-            var copy = Button(Choose("复制数字","Copy value"), () => Copy(value));
+            var copy = Button(Choose("复制数字","Copy value"), () => Copy(value), true);
             bool changing = false;
             void Update()
             {
                 if (changing || from.SelectedIndex < 0 || to.SelectedIndex < 0) return;
-                table.BeginUpdate();
                 copy.Enabled = false;
-                table.Items.Clear();
+                table.ShowRows(Array.Empty<object[]>());
                 result.Text = "—";
+                original.Text = "";
+                note.ForeColor = UiTheme.UseSystemColors ? UiTheme.Ink : Color.Firebrick;
                 try
                 {
                     const NumberStyles style = NumberStyles.Float;
@@ -106,17 +116,16 @@ namespace ErrorReportLauncher
                         return;
                     }
                     string[] values = options.Select(m => m.FromBase(basis).ToString("G15",CultureInfo.InvariantCulture)).ToArray();
-                    for (int i = 0; i < values.Length; i++)
-                        table.Items.Add(new ListViewItem(new[] { options[i].Symbol, values[i] }));
-                    table.Items[to.SelectedIndex].Selected = true;
+                    table.ShowRows(options.Select((unit, i) => new object[] { unit.Symbol, values[i] }).ToArray());
+                    table.CurrentCell = table[0, to.SelectedIndex];
                     value = values[to.SelectedIndex];
+                    original.Text = input.Text.Trim() + "  " + from.Text + "  =";
                     result.Text = value + "  " + to.Text;
                     copy.Enabled = true;
-                    note.Text = Choose("双击任意行即可选择目标单位。显示最多 15 位有效数字。",
-                        "Double-click a row to change the target. Results use up to 15 significant digits.");
+                    note.ForeColor = UiTheme.MutedInk;
+                    note.Text = Choose("换算结果最多保留 15 位有效数字。", "Results use up to 15 significant digits.");
                 }
                 catch (OverflowException) { note.Text = Choose("结果超出十进制范围。", "Result outside decimal range."); }
-                finally { table.EndUpdate(); }
             }
             family.SelectedIndexChanged += (_, _) =>
             {
@@ -134,7 +143,7 @@ namespace ErrorReportLauncher
             from.SelectedIndexChanged += (_, _) => Update();
             to.SelectedIndexChanged += (_, _) => Update();
             input.TextChanged += (_, _) => Update();
-            table.DoubleClick += (_, _) => { if (table.SelectedIndices.Count == 1) to.SelectedIndex = table.SelectedIndices[0]; };
+            table.CellDoubleClick += (_, e) => { if (e.RowIndex >= 0) to.SelectedIndex = e.RowIndex; };
             var swap = Button(Choose("交换", "Swap"), () =>
             {
                 changing = true;
@@ -144,12 +153,50 @@ namespace ErrorReportLauncher
                 changing = false;
                 Update();
             });
-            panel.Controls.Add(Row(family,input,from,swap,to), 0, 0);
-            panel.Controls.Add(Row(result,copy),0,1);
-            panel.Controls.Add(table,0,2);
-            panel.Controls.Add(note,0,3);
+            var settings = Section(Choose("换算设置", "Conversion"), Choose("实时换算", "Live conversion"), 0);
+            var fields = Columns(0, 100, 0);
+            fields.AutoSize = true;
+            fields.RowCount = 4;
+            fields.RowStyles.Clear();
+            void Field(int row, string caption, Control control)
+            {
+                fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                var label = Status(caption);
+                label.Margin = new Padding(4, 12, 18, 12);
+                fields.Controls.Add(label, 0, row);
+                fields.Controls.Add(control, 1, row);
+                if (row < 2) fields.SetColumnSpan(control, 2);
+            }
+            Field(0, family.AccessibleName!, family);
+            var amount = Choose("数值", "Value");
+            Field(1, amount, Input(input, amount));
+            Field(2, from.AccessibleName!, from);
+            Field(3, to.AccessibleName!, to);
+            swap.Anchor = AnchorStyles.None;
+            swap.Margin = new Padding(8, 3, 3, 3);
+            fields.Controls.Add(swap, 2, 2);
+            fields.SetRowSpan(swap, 2);
+            settings.Controls.Add(fields, 0, 1);
+            var answer = Section(Choose("换算结果", "Result"), copy, 100);
+            answer.Margin = new Padding(0, 12, 0, 0);
+            var readout = Panel(46, 54);
+            readout.Padding = new Padding(12, 4, 12, 4);
+            readout.BackColor = UiTheme.Canvas;
+            readout.Margin = new Padding(3);
+            readout.Controls.Add(original, 0, 0);
+            readout.Controls.Add(result, 0, 1);
+            answer.Controls.Add(readout, 0, 1);
+            var conversions = Section(Choose("全部单位", "All units"),
+                Choose("双击一行设为目标单位", "Double-click a row to set the target"), 100);
+            conversions.Controls.Add(table, 0, 1);
+            left.Controls.Add(settings, 0, 0);
+            left.Controls.Add(answer, 0, 1);
+            layout.Controls.Add(left, 0, 0);
+            layout.Controls.Add(conversions, 1, 0);
+            page.Controls.Add(layout);
+            page.SetFooter(note);
             family.SelectedIndex = 7;
-            return panel;
+            return page;
         }
     }
 }

@@ -21,7 +21,9 @@ namespace ErrorReportLauncher
         public int Playhead { get; set; } = -1;
         public event Action? SelectionChanged;
         public event Action? WindowChanged;
-        private Rectangle Plot => new Rectangle(10, Font.Height + 10, Math.Max(1, Width - 20), Math.Max(1, Height - Font.Height - 20));
+        private int Inset => Math.Max(8, Font.Height * 2 / 3);
+        private Rectangle Plot => new Rectangle(Inset, Font.Height + Inset, Math.Max(1, Width - 2 * Inset),
+            Math.Max(1, Height - Font.Height - 2 * Inset));
 
         public WavePlot(bool interactive)
         {
@@ -31,7 +33,6 @@ namespace ErrorReportLauncher
             ResizeRedraw = true;
             Dock = DockStyle.Fill;
             BackColor = UiTheme.Canvas;
-            Cursor = interactive ? Cursors.Cross : Cursors.Default;
             TabStop = interactive;
             SetStyle(ControlStyles.Selectable, interactive);
         }
@@ -39,6 +40,7 @@ namespace ErrorReportLauncher
         public void SetWave(PcmWave? wave)
         {
             Wave = wave;
+            Cursor = Interactive && Wave != null ? Cursors.Cross : Cursors.Default;
             _anchor = _panStart = Playhead = -1;
             _selecting = false;
             Capture = false;
@@ -154,7 +156,7 @@ namespace ErrorReportLauncher
             if (Capture) return;
             _selecting = false;
             _anchor = _panStart = -1;
-            Cursor = Interactive ? Cursors.Cross : Cursors.Default;
+            Cursor = Interactive && Wave != null ? Cursors.Cross : Cursors.Default;
         }
 
         // Each column covers complete peak blocks plus the exact samples at either boundary.
@@ -181,16 +183,42 @@ namespace ErrorReportLauncher
             }
         }
 
+        private void DrawPlaceholder(Graphics graphics)
+        {
+            string hint = Interactive ? Choose("将 WAV 文件拖到此处，或打开示例。", "Drop a WAV file here or load the sample.") :
+                Choose("等待生成波形", "Waiting for a waveform");
+            int top = (Height - Font.Height) / 2;
+            if (Interactive && Height >= Font.Height * 5)
+            {
+                int step = Math.Max(4, Font.Height / 3);
+                int middle = Height / 2 - Font.Height;
+                using var pen = new Pen(UiTheme.Accent, step * 0.55F)
+                {
+                    StartCap = System.Drawing.Drawing2D.LineCap.Round,
+                    EndCap = System.Drawing.Drawing2D.LineCap.Round
+                };
+                var previous = graphics.SmoothingMode;
+                graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                int x = Width / 2 - 3 * step;
+                foreach (int height in new[] { 1, 3, 5, 2, 4, 3, 1 })
+                {
+                    graphics.DrawLine(pen, x, middle - height * step / 2, x, middle + height * step / 2);
+                    x += step;
+                }
+                graphics.SmoothingMode = previous;
+                top = (Height + Font.Height) / 2;
+            }
+            TextRenderer.DrawText(graphics, hint, Font, new Rectangle(0, top, Width, Font.Height + 4), UiTheme.MutedInk,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             var g = e.Graphics;
             if (Wave == null)
             {
-                string hint = Interactive ? Choose("将本地 WAV 文件拖到这里，或载入示例波形。", "Drop a WAV file here or load the sample waveform.") :
-                    Choose("等待生成波形", "Waiting for a waveform");
-                TextRenderer.DrawText(g, hint, Font, ClientRectangle, UiTheme.MutedInk,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+                DrawPlaceholder(g);
                 return;
             }
             var plot = Plot;
@@ -211,7 +239,7 @@ namespace ErrorReportLauncher
                 int label = Math.Max(0, Math.Min(Width - w, x - w / 2));
                 if (label > previousEnd)
                 {
-                    TextRenderer.DrawText(g, stamp, Font, new Point(label, 4), UiTheme.MutedInk);
+                    TextRenderer.DrawText(g, stamp, Font, new Point(label, Inset / 2), UiTheme.MutedInk);
                     previousEnd = label + w + 2;
                 }
                 g.DrawLine(grid, x, plot.Top, x, plot.Bottom);

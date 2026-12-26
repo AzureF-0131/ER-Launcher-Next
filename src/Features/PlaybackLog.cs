@@ -75,19 +75,51 @@ namespace ErrorReportLauncher
     {
         public static Control Create(string? initialFolder)
         {
-            var page = Panel(0, 55, 0, 45);
-            var filter = new TextBox { Name = "filter", Width = 188 };
-            var errors = new CheckBox { Name = "errors", Text = Choose("仅失败", "Errors only"), AutoSize = true, Margin = new Padding(6, 8, 6, 4) };
+            var page = new ToolPage();
+            var layout = Panel(54, 46);
+            var filter = new TextBox { Name = "filter" };
+            var errors = new CheckBox
+            {
+                Name = "errors", Text = Choose("仅显示失败记录", "Errors only"), AutoSize = true,
+                Anchor = AnchorStyles.Left, Margin = new Padding(12, 3, 4, 3)
+            };
             var notice = Status("");
-            string fileName = "";
-            var detail = Editor(true);
+            var source = Status(Choose("尚未打开日志", "No log open"));
+            var selection = Status("");
+            var failure = Choose("失败", "Error");
+            var detail = Readout("logDetail", Choose("记录详情", "Entry details"));
+            var font = new System.Drawing.Font("Consolas", 10F);
+            detail.Font = font;
+            detail.Disposed += (_, _) => font.Dispose();
+            var detailArea = new Panel { Dock = DockStyle.Fill, BackColor = UiTheme.Canvas, Padding = new Padding(10) };
+            detailArea.Controls.Add(detail);
+            var empty = Status(Choose("选择一条记录，查看弹窗参数和播放结果。", "Select an entry to see popup settings and the playback result."));
+            empty.Dock = DockStyle.Fill;
+            empty.AutoSize = false;
+            empty.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            detailArea.Controls.Add(empty);
             var grid = new ResultGrid { Name = "entries" };
             grid.Configure((Choose("编号", "Popup"), 12), (Choose("类型", "Function"), 25), (Choose("次数", "Repeat"), 12),
                 (Choose("结果", "Outcome"), 15), (Choose("按钮值或错误", "Button code or error"), 36));
             var entries = new List<PlaybackEvent>();
             var shown = new List<PlaybackEvent>();
-            void ShowDetails() => detail.Text = (grid.Selected?[5] as PlaybackEvent)?.Details ?? "";
-            grid.SelectionChanged += (_, _) => ShowDetails();
+            void ShowDetails()
+            {
+                var current = grid.Selected?[5] as PlaybackEvent;
+                empty.Visible = current == null;
+                detail.Visible = current != null;
+                detail.Text = current?.Details ?? "";
+                selection.Text = current == null ? "" : Choose($"弹窗 {current.Popup}  ·  重复 {current.Repeat}",
+                    $"Popup {current.Popup}  ·  Repeat {current.Repeat}");
+            }
+            grid.CurrentCellChanged += (_, _) => ShowDetails();
+            grid.CellFormatting += (_, e) =>
+            {
+                if (e.ColumnIndex == 3 && e.Value as string == failure && !UiTheme.UseSystemColors)
+                {
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = System.Drawing.Color.Firebrick;
+                }
+            };
             var export = Button(Choose("导出筛选结果…", "Export results…"), () =>
             {
                 using var save = new SaveFileDialog { FileName = "Playback.csv", Filter = "CSV (*.csv)|*.csv", RestoreDirectory = true };
@@ -101,17 +133,17 @@ namespace ErrorReportLauncher
                 string query = filter.Text;
                 shown = entries.Where(e => (!errors.Checked || e.Failed) &&
                     e.Details.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-                grid.Hint = entries.Count == 0 ? Choose("打开日志文件，或拖到这里。", "Open or drop a playback log here.") :
+                grid.Hint = entries.Count == 0 ? Choose("打开日志文件或将它拖到这里", "Open a log or drop it here") :
                     Choose("未找到匹配的记录。", "No matching entries.");
                 grid.ShowRows(shown.Select(e => new object[] { e.Popup, e.Function, e.Repeat,
-                    e.Failed ? Choose("失败", "Error") : Choose("选择", "Choice"), e.Outcome, e }).ToArray());
+                    e.Failed ? failure : Choose("选择", "Choice"), e.Outcome, e }).ToArray());
                 ShowDetails();
                 export.Enabled = shown.Count > 0;
                 int failed = shown.Count(x => x.Failed);
                 notice.Text = entries.Count == 0 ? Choose("打开顺序播放器生成的 ErrorReport-*.log，最多 8 MiB。",
                     "Open an ErrorReport-*.log from a sequential player, up to 8 MiB.") :
-                    fileName + "  ·  " + Choose($"共 {entries.Count} 条，显示 {shown.Count} 条，其中 {failed} 条失败。选择一行查看详情。",
-                        $"Showing {shown.Count} of {entries.Count} entries, including {failed} errors. Select a row for details.");
+                    Choose($"共 {entries.Count} 条，显示 {shown.Count} 条，其中 {failed} 条失败。",
+                        $"Showing {shown.Count} of {entries.Count}  ·  {failed} failed");
             }
             void Read()
             {
@@ -129,8 +161,8 @@ namespace ErrorReportLauncher
                 var result = PlaybackEvent.Parse(reader.ReadToEnd());
                 if (result.Count == 0) throw new InvalidDataException(Choose("没有找到播放记录。", "No playback entries found."));
                 entries = result;
-                fileName = Path.GetFileName(path);
-                if (fileName.Length > 40) fileName = fileName.Substring(0, 37) + "…";
+                string fileName = Path.GetFileName(path);
+                source.Text = fileName.Length > 40 ? fileName.Substring(0, 37) + "…" : fileName;
                 filter.Clear();
                 errors.Checked = false;
                 Filter();
@@ -139,11 +171,25 @@ namespace ErrorReportLauncher
             timer.Tick += (_, _) => { timer.Stop(); Filter(); };
             filter.TextChanged += (_, _) => { export.Enabled = false; timer.Stop(); timer.Start(); };
             errors.CheckedChanged += (_, _) => Filter();
-            page.Controls.Add(Row(Button(Choose("打开日志…", "Open log…"), Read, true),
-                Label(Choose("搜索", "Find")), filter, errors, export), 0, 0);
-            page.Controls.Add(grid, 0, 1);
-            page.Controls.Add(notice, 0, 2);
-            page.Controls.Add(detail, 0, 3);
+            var entriesCard = Section(Choose("播放记录", "Playback entries"), source, 0, 100);
+            var toolbar = Columns(0, 0, 100, 0);
+            toolbar.AutoSize = true;
+            toolbar.Margin = new Padding(0, 0, 0, 8);
+            var find = Label(Choose("搜索", "Search"));
+            find.Margin = new Padding(15, 3, 5, 3);
+            toolbar.Controls.Add(Button(Choose("打开日志…", "Open log…"), Read, true), 0, 0);
+            toolbar.Controls.Add(find, 1, 0);
+            toolbar.Controls.Add(Input(filter, find.Text), 2, 0);
+            toolbar.Controls.Add(errors, 3, 0);
+            entriesCard.Controls.Add(toolbar, 0, 1);
+            entriesCard.Controls.Add(grid, 0, 2);
+            var detailCard = Section(Choose("记录详情", "Entry details"), selection, 100);
+            detailCard.Margin = new Padding(0, 12, 0, 0);
+            detailCard.Controls.Add(detailArea, 0, 1);
+            layout.Controls.Add(entriesCard, 0, 0);
+            layout.Controls.Add(detailCard, 0, 1);
+            page.Controls.Add(layout);
+            page.SetFooter(notice, export);
             Filter();
             return page;
         }

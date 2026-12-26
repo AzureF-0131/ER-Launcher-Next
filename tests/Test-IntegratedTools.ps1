@@ -107,7 +107,35 @@ try {
                     $window.Visible = $true
                     $window.PerformLayout()
                     Assert ($body.Width -ge 760 -and $body.Height -ge 430 -and $body.Visible) "Hidden tool: $name"
+                    if ($name -eq 'errorLookup') {
+                        $code = $body.Controls.Find('errorCode',$true)[0]
+                        $format = $body.Controls.Find('format',$true)[0]
+                        $history = $body.Controls.Find('history',$true)[0]
+                        $lookup = $body.Controls.Find('lookupCode',$true)[0]
+                        $copy = $body.Controls.Find('copyResult',$true)[0]
+                        $clear = $body.Controls.Find('clearHistory',$true)[0]
+                        Assert ($history.RowCount -eq 1 -and $copy.Enabled) 'Missing default HRESULT'
+                        $format.SelectedIndex = 1
+                        $code.Text = '5'
+                        Assert (!$copy.Enabled -and $code.Text -eq '5') 'Stale lookup after editing'
+                        $lookup.PerformClick()
+                        Assert ($history.RowCount -eq 2 -and $copy.Enabled -and $history.Selected[0] -eq 'Win32') 'Win32 lookup'
+                        $history.CurrentCell = $history[0,1]
+                        Assert ($format.SelectedIndex -eq 0 -and $code.Text -eq '0x80070005') 'Revisit HRESULT'
+                        $lookup.PerformClick()
+                        Assert ($history.RowCount -eq 2) 'Duplicate history row'
+                        $code.Text = '0xZ'
+                        $lookup.PerformClick()
+                        Assert ($history.RowCount -eq 2 -and $body.Controls.Find('description',$true)[0].Text.Length -gt 0) 'Invalid lookup'
+                        $clear.PerformClick()
+                        Assert (!$clear.Enabled -and $history.RowCount -eq 0) 'History not cleared'
+                    }
                     if ($name -eq 'measurements') {
+                        $table = $body.Controls.Find('conversions',$true)[0]
+                        Assert ($table.Selected[0] -eq 'GB') 'Selected unit lost when loading'
+                        $doubleClick = $table.GetType().GetMethod('OnCellDoubleClick',$private)
+                        $doubleClick.Invoke($table,@([Windows.Forms.DataGridViewCellEventArgs]::new(0,7)))
+                        Assert ($body.Controls.Find('to',$true)[0].SelectedItem.Symbol -eq 'MiB') 'Unit table double-click'
                         foreach ($case in @(@(7,8,1,1,'1073741824'),@(4,1,2,32,'273.15'),@(8,2,6,8,'1'),@(4,0,1,-274,''))) {
                             $body.Controls.Find('family',$true)[0].SelectedIndex = $case[0]
                             $body.Controls.Find('from',$true)[0].SelectedIndex = $case[1]
@@ -124,9 +152,12 @@ try {
                         Assert ($grid.RowCount -eq 2) 'Missing rows'
                         $body.Controls.Find('errors',$true)[0].Checked = $true
                         Assert ($grid.RowCount -eq 1 -and $grid.Selected[5].Failed) 'Errors filter'
+                        $detail = $body.Controls.Find('logDetail',$true)[0]
+                        Assert ($detail.Visible -and $detail.Text.Contains('failure')) 'Selection did not update log detail'
                         $body.Controls.Find('filter',$true)[0].Text = 'unmatched'
                         $body.Controls.Find('errors',$true)[0].Checked = $false
                         Assert ($grid.RowCount -eq 0) 'Text filter'
+                        Assert (!$detail.Visible -and $detail.TextLength -eq 0) 'Stale log detail'
                         $body.Controls.Find('filter',$true)[0].Text = ''
                         $body.Controls.Find('errors',$true)[0].Checked = $true
                     }
