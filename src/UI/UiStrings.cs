@@ -12,8 +12,6 @@ namespace ErrorReportLauncher
                 "Update {0} direct calls across {1} lines in flow.cpp. Update references in variables, macros, and other files manually."), calls, lines);
         public static string RenameNoCalls => UiLanguage.Choose("flow.cpp 中没有找到旧名称的直接调用。变量、宏和其他文件中的引用需要手动更新。",
             "No direct calls to the old name were found in flow.cpp. Update references in variables, macros, and other files manually.");
-        public static string RenameReloadSource => UiLanguage.Choose("项目中的 flow.cpp 已在外部更新。请先刷新源码，再进行改名。",
-            "flow.cpp changed outside the launcher. Refresh the source before renaming.");
         public static string RenameInSourcePackage => UiLanguage.Choose("此源码包由 popups.cpp 定义调用名。请在源码包中更新定义和引用。",
             "This package defines call names in popups.cpp. Update the name and its references in the source package.");
         public static string RenameHistorySourceChanged => UiLanguage.Choose(
@@ -160,16 +158,35 @@ namespace ErrorReportLauncher
             string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("{0} 执行失败（退出码 {1}）。", "{0} failed (exit code {1})."), value0, value1);
         public static string ToolchainTestDescription =>
             UiLanguage.Choose("测试会用所选编译器编译一个内置的小程序，检查生成 Windows EXE 所需的配套文件。", "Builds a small Windows program to check whether the selected toolchain can generate an EXE.");
-        public static string CodeLimitWarning(object value0) =>
-            string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("只预览前 {0} 个字符。请用长代码编辑器修改。", "Preview limited to {0} characters. Use the full editor to make changes."), value0);
+        public static string CodeLimitWarning(int limit) => UiLanguage.Choose(
+            $"只读预览前 {limit} 个字符。请在其他编辑器中修改 flow.cpp。",
+            $"First {limit} characters only. Edit in another editor.");
         public static string EditLimitWarning(int limit) => UiLanguage.Choose(
-            $"输入已取消，超过 {limit} 字符。请用长代码编辑器继续。",
-            $"Input canceled. Use the full editor for more than {limit} characters.");
-        public static string OpenLongSource => UiLanguage.Choose("长代码编辑器…", "Full editor…");
-        public static string ExternalEditorWarning => UiLanguage.Choose(
-            "超出长代码编辑器上限。已保留全文，请导出后编辑。",
-            "Too large for the full editor. All code is retained. Export it to edit externally.");
-        public static string SourceApplied => UiLanguage.Choose("代码已应用，请在主窗口保存项目。", "Code applied. Save the project in the main window.");
+            $"输入已取消，超过 {limit} 字符。请在其他编辑器中继续。",
+            $"Input canceled. Use another editor for more than {limit} characters.");
+        public static string OpenInEditor => UiLanguage.Choose("在其他编辑器中打开…", "Open in Another Editor…");
+        public static string OpenEditorHint => UiLanguage.Choose(
+            "按 Ctrl+Alt+E 选择编辑器，编辑完整的 flow.cpp，不受预览字数限制。",
+            "Press Ctrl+Alt+E to choose an editor for the full flow.cpp file, including code beyond the preview.");
+        public static string OpenEditorFailed => UiLanguage.Choose("无法打开 Windows「打开方式」窗口。", "Could not show the Windows Open With dialog.");
+        public static string ConvertCppProjectTitle => UiLanguage.Choose("将旧版 C++ 项目保存到新文件夹", "Save the legacy C++ project in a new folder");
+        public static string RestoreCppDraftTitle => UiLanguage.Choose("将 C++ 草稿保存到新项目文件夹", "Save the C++ draft in a new project folder");
+        public static string ConfirmSaveCppSettings => UiLanguage.Choose(
+            "是否保存项目设置和弹窗列表？\n\nflow.cpp 已单独同步，选择“否”也会保留源码修改。",
+            "Save the project settings and popup list?\n\nChanges to flow.cpp have already been saved and will remain if you choose No.");
+        public static string DiscardUnsyncedSource => UiLanguage.Choose(
+            "flow.cpp 尚未同步。放弃未同步的代码和其他未保存的项目修改？\n\n可以取消并将项目另存到新文件夹。",
+            "Discard unsynced code and all other unsaved project changes?\n\nCancel to save a copy in a new project folder.");
+        public static string ResolveFlowConflict => UiLanguage.Choose("同步冲突 · 选择版本…", "Conflict · Choose version…");
+        public static string ChooseFlowVersion => UiLanguage.Choose(
+            "启动器和磁盘上的 flow.cpp 都有修改，请选择要保留的版本。\n\n是　保留启动器中的代码，覆盖磁盘文件。\n否　保留磁盘文件，放弃启动器中的修改。\n取消　暂停同步，可先将项目另存为备份。",
+            "Both copies of flow.cpp have changed.\n\nYes — Keep the launcher code and overwrite the file.\nNo — Load the file and discard the launcher edits.\nCancel — Pause sync. Use Save As to back up the project first.");
+        public static string RetryFlowSync => UiLanguage.Choose("同步失败 · 重试…", "Sync failed · Retry…");
+        public static string FlowChangedRetry => UiLanguage.Choose("flow.cpp 已发生变化，请核对代码后重试。", "flow.cpp changed. Review the code and try again.");
+        public static string SourceSyncFailed => UiLanguage.Choose("无法同步 flow.cpp。请检查项目文件，或将项目另存为备份。", "Cannot sync flow.cpp. Check the project file or use Save As to back up your work.");
+        public static string FlowMissing => UiLanguage.Choose("未找到 flow.cpp · 恢复…", "Missing flow.cpp · Restore…");
+        public static string RecreateFlow => UiLanguage.Choose("项目中的 flow.cpp 已被移走或删除。用当前完整代码重新创建它吗？", "The project's flow.cpp is missing. Recreate it using the full code in the launcher?");
+        public static string FlowFileLink => UiLanguage.Choose("项目的 flow.cpp 不能是文件链接。", "The project's flow.cpp cannot be a file link.");
         public static string ViewDetails =>
             UiLanguage.Choose("查看详情", "View Details");
         public static string CallName =>
@@ -195,27 +212,19 @@ namespace ErrorReportLauncher
         public static string CodeLimitTitle(object value0) =>
             string.Format(CultureInfo.CurrentCulture, UiLanguage.Choose("编辑上限 {0} 字符", "{0}-character limit"), value0);
         public static string ClearCode =>
-            UiLanguage.Choose("清空代码", "Clear Code");
-        public static string ConfirmClearImportedCode =>
-            UiLanguage.Choose("将清空代码并解除导入，原文件会保留。是否继续？", "Clear the code and detach the import? The original file will be kept.");
+            UiLanguage.Choose("清空代码", "Clear");
         public static string ConfirmClearCode =>
-            UiLanguage.Choose("将清空编辑框中的代码。是否继续？", "Clear the code in the editor?");
+            UiLanguage.Choose("将清空项目中的整个 flow.cpp，包括未显示的代码。是否继续？", "Clear the entire project flow.cpp, including any code outside the preview?");
         public static string ResetTemplate =>
             UiLanguage.Choose("恢复模板", "Reset Template");
-        public static string ConfirmResetImportedTemplate =>
-            UiLanguage.Choose("将解除导入并替换编辑框中的代码，用当前弹窗列表重新生成模板。原文件会保留。是否继续？", "Detach the import and replace the editor contents with a template for the current popups? The original file will be kept.");
         public static string ConfirmResetTemplate =>
-            UiLanguage.Choose("将丢弃编辑框中的改动，用当前弹窗列表重新生成模板。是否继续？", "Discard edits and rebuild the template for the current popups?");
+            UiLanguage.Choose("用当前弹窗列表重新生成模板并替换项目中的整个 flow.cpp？", "Replace the entire project flow.cpp with a template for the current popup list?");
         public static string ExportCppPackage =>
-            UiLanguage.Choose("导出 C++ 源码包…", "Export C++ Package…");
+            UiLanguage.Choose("导出 C++ 源码包…", "Export Package…");
         public static string BuildSettings =>
             UiLanguage.Choose("编译设置", "Build Settings");
-        public static string ReloadSource =>
-            UiLanguage.Choose("刷新源码", "Reload Source");
         public static string FlowSource =>
             UiLanguage.Choose("流程源码", "Flow Source");
-        public static string ImportCppFile =>
-            UiLanguage.Choose("导入 C++ 文件…", "Import C++ File…");
         public static string CompilerPath =>
             UiLanguage.Choose("编译器目录", "Compiler");
         public static string ChooseFolder =>
@@ -227,7 +236,7 @@ namespace ErrorReportLauncher
         public static string BuildEXE =>
             UiLanguage.Choose("编译生成 EXE…", "Build EXE…");
         public static string FlowEditorHint =>
-            UiLanguage.Choose("可直接编辑简短流程，或导入 C++ 文件。", "Edit the flow here or import a C++ file.");
+            UiLanguage.Choose("代码与项目的 flow.cpp 自动同步。", "Code syncs automatically with the project's flow.cpp.");
         public static string UndoCodeEdit =>
             UiLanguage.Choose("撤销代码编辑", "Undo Code Edit");
         public static string RedoCodeEdit =>
@@ -237,9 +246,9 @@ namespace ErrorReportLauncher
         public static string SelectCompilerHint =>
             UiLanguage.Choose("请先选择 MinGW-w64 目录或 g++.exe，再测试编译环境或生成 EXE。", "Select MinGW-w64 or g++.exe to test the toolchain or build an EXE.");
         public static string PopupOrPackageRequired =>
-            UiLanguage.Choose("添加弹窗或导入完整源码包中的流程文件后，可导出源码包或生成 EXE。", "Add a popup or import a complete C++ package to enable export and build.");
+            UiLanguage.Choose("请先添加弹窗，再导出源码包或生成 EXE。", "Add a popup before exporting or building an EXE.");
         public static string FlowCodeRequired =>
-            UiLanguage.Choose("填写或导入流程代码后，即可编译生成 EXE。", "Enter or import flow code to build an EXE.");
+            UiLanguage.Choose("请先在 flow.cpp 中填写流程代码。", "Enter flow code in flow.cpp to build an EXE.");
         public static string ToolchainRequirementsHint =>
             UiLanguage.Choose("测试编译环境：试编译一个内置小程序，检查编译器、头文件、库和链接器。", "The toolchain test checks the compiler, headers, libraries, and linker.");
         public static string CodeCleared =>
@@ -250,31 +259,10 @@ namespace ErrorReportLauncher
             UiLanguage.Choose("已导出完整源码。", "C++ package exported.");
         public static string ExportFailed =>
             UiLanguage.Choose("导出失败", "Export Failed");
-        public static string CppFileFilter =>
-            UiLanguage.Choose("C++ 流程源码 (*.cpp)|*.cpp", "C++ flow source (*.cpp)|*.cpp");
-        public static string ConfirmReloadSource =>
-            UiLanguage.Choose("刷新会丢弃编辑框中的改动，并重新读取磁盘上的源码。是否继续？", "Reload the source from disk and discard edits in the editor?");
-        public static string ConfirmImportSource => UiLanguage.Choose(
-            "导入会替换当前流程代码，未保存的编辑将丢失。是否继续？",
-            "Importing replaces the current flow code and discards unsaved edits. Continue?");
-        public static string ProjectFlowReloaded =>
-            UiLanguage.Choose("已重新读取项目中的 flow.cpp。", "Reloaded the project's flow.cpp.");
-        public static string ReadProjectSourceFailed =>
-            UiLanguage.Choose("无法读取项目源码", "Could Not Read Project Source");
         public static string TemplateRestored =>
             UiLanguage.Choose("已恢复生成的模板。", "Template restored.");
-        public static string ImportedSourceReloaded =>
-            UiLanguage.Choose("已重新读取原文件。", "Original file reloaded.");
-        public static string SourceImported =>
-            UiLanguage.Choose("已导入。框内编辑仅用于本次编译或导出。", "Source imported. Editor changes are used for builds and exports.");
-        public static string ReadSourceFailed =>
-            UiLanguage.Choose("无法读取源码", "Could Not Read Source");
         public static string Utf8SourceRequired =>
             UiLanguage.Choose("请将 C++ 文件另存为 UTF-8 后重试。", "Save the C++ file as UTF-8 and try again.");
-        public static string OriginalSourceNotFound =>
-            UiLanguage.Choose("找不到原始源码", "Original Source Not Found");
-        public static string OriginalSourceMissingHelp =>
-            UiLanguage.Choose("可重新导入文件，或继续使用项目中的代码。", "Import the file again or keep using the project copy.");
         public static string SelectToolchainFolder =>
             UiLanguage.Choose("选择 MinGW-w64 的根目录或 bin 目录", "Select the MinGW-w64 installation or bin folder");
         public static string CompilerFileFilter =>
@@ -308,9 +296,9 @@ namespace ErrorReportLauncher
         public static string CopyableDiagnostics =>
             UiLanguage.Choose("诊断信息（可复制）", "Diagnostics");
         public static string FlowSourceConflict =>
-            UiLanguage.Choose("编辑框和磁盘上的 flow.cpp 都有修改。请先另存为备份，或刷新源码后继续编辑。", "Both the editor and flow.cpp on disk have changes. Save a backup or reload the source before continuing.");
+            UiLanguage.Choose("flow.cpp 在同步时发生变化。请先处理同步冲突，或将项目另存为备份。", "flow.cpp changed during sync. Resolve the conflict or save a backup of the project.");
         public static string MissingPackageFilePrefix =>
-            UiLanguage.Choose("源码包缺少文件，请重新导入完整源码包中的流程文件：", "The package is missing a file. Reimport the flow from a complete package: ");
+            UiLanguage.Choose("请恢复源码包中缺少的文件：", "Restore the missing package file: ");
         public static string PopupRequired =>
             UiLanguage.Choose("请先添加至少一个弹窗。", "Add at least one popup.");
         public static string InvalidCallNameWithValue(object value0) =>

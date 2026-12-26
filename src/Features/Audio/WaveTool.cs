@@ -8,15 +8,16 @@ namespace ErrorReportLauncher
 {
     internal sealed class WaveTool : AudioToolPage
     {
-        private readonly NumericUpDown _in = ValueBox(Choose("起点（秒）", "Start (s)"), 0, PcmWave.MaxSeconds, 0, 90);
-        private readonly NumericUpDown _out = ValueBox(Choose("终点（秒）", "End (s)"), 0, PcmWave.MaxSeconds, 0, 90);
+        private readonly NumericUpDown _in = ValueBox(Choose("起点（秒）", "Start (s)"), 0, PcmWave.MaxSeconds, 0);
+        private readonly NumericUpDown _out = ValueBox(Choose("终点（秒）", "End (s)"), 0, PcmWave.MaxSeconds, 0);
         private readonly NumericUpDown _gain = ValueBox(Choose("音量百分比", "Gain %"), 0, 400, 100);
-        private readonly NumericUpDown _attack = ValueBox(Choose("淡入毫秒", "Fade in (ms)"), 0, 120000, 0, 82);
-        private readonly NumericUpDown _release = ValueBox(Choose("淡出毫秒", "Fade out (ms)"), 0, 120000, 0, 82);
+        private readonly NumericUpDown _attack = ValueBox(Choose("淡入毫秒", "Fade in (ms)"), 0, 120000, 0);
+        private readonly NumericUpDown _release = ValueBox(Choose("淡出毫秒", "Fade out (ms)"), 0, 120000, 0);
         private readonly CheckBox _mono = new CheckBox { Text = Choose("转单声道", "Mono"), AutoSize = true, Anchor = AnchorStyles.Left };
         private readonly CheckBox _reverse = new CheckBox { Text = Choose("倒放", "Reverse"), AutoSize = true, Anchor = AnchorStyles.Left };
-        private readonly Label _duration = Label("");
-        private readonly Label _format = Status("");
+        private readonly Label _duration = Status("");
+        private readonly Label _format = Status(Choose("整数 PCM WAV · 8/16/24/32 位 · 1–2 声道 · 8–96 kHz · 最长 120 秒，最大 48 MiB",
+            "Integer PCM WAV · 8/16/24/32-bit · mono or stereo · 8–96 kHz · up to 120 s and 48 MiB"));
         private readonly Button _zoomIn, _zoomOut;
         private readonly Control _range, _effects;
         private string _name = "trim";
@@ -32,7 +33,7 @@ namespace ErrorReportLauncher
 
         public WaveTool() : base(true)
         {
-            var panel = Panel(0, 0, 100, 0, 0, 0);
+            var panel = Panel(100, -128);
             var open = Button(Choose("打开 WAV…", "Open WAV…"), () =>
             {
                 StopAudio();
@@ -48,23 +49,40 @@ namespace ErrorReportLauncher
             var zoomTo = Button(Choose("放大选区", "Zoom selection"), Plot.ZoomToSelection);
             _zoomIn = Button("+", () => Plot.Zoom(2, 0.5));
             _zoomOut = Button("−", () => Plot.Zoom(0.5, 0.5));
+            _zoomIn.AccessibleName = Choose("放大", "Zoom in");
+            _zoomOut.AccessibleName = Choose("缩小", "Zoom out");
             _in.DecimalPlaces = _out.DecimalPlaces = 5;
             _in.Increment = _out.Increment = 0.01m;
             _attack.Increment = _release.Increment = 20;
             _gain.Increment = 5;
-            _range = Row(Label(Choose("起点 (秒)", "In (s)")), _in, Label(Choose("终点 (秒)", "Out (s)")), _out, all, _duration);
-            _effects = Row(Label(Choose("音量 %", "Gain %")), _gain, Label(Choose("淡入 ms", "Fade in ms")), _attack,
-                Label(Choose("淡出 ms", "Fade out ms")), _release, _mono, _reverse);
-            panel.Controls.Add(Row(open, sample, _zoomOut, _zoomIn, fit, zoomTo, _format), 0, 0);
-            panel.Controls.Add(Row(Status(Choose("整数 PCM WAV · 8/16/24/32 位 · 1–2 声道 · 8–96 kHz · 最长 120 秒，最大 48 MiB",
-                "Integer PCM WAV · 8/16/24/32-bit · mono or stereo · 8–96 kHz · up to 120 s and 48 MiB"))), 0, 1);
-            panel.Controls.Add(Plot, 0, 2);
-            panel.Controls.Add(_range, 0, 3);
-            panel.Controls.Add(_effects, 0, 4);
-            panel.Controls.Add(UiTheme.NewFooter(Info, Play, Stop, Export), 0, 5);
+            var waveform = Section(Choose("音频波形", "Waveform"), _format, 0, 100);
+            var actions = Toolbar(open, sample, null, all, _zoomOut, _zoomIn, fit, zoomTo);
+            actions.Margin = new Padding(0, 0, 0, 6);
+            waveform.Controls.Add(actions, 0, 1);
+            waveform.Controls.Add(Plot, 0, 2);
+            panel.Controls.Add(waveform, 0, 0);
+
+            var settings = Columns(41, 59);
+            settings.Margin = new Padding(0, 12, 0, 0);
+            var switches = Toolbar(_mono, _reverse);
+            switches.Margin = _duration.Margin = Padding.Empty;
+            switches.MinimumSize = _duration.MinimumSize = new System.Drawing.Size(0, 30);
+            _duration.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            var range = Section(Choose("剪辑范围", "Selection"), _duration, 100);
+            range.Margin = new Padding(0, 0, 6, 0);
+            _range = Fields((Choose("起点 (秒)", "Start (s)"), _in, 50), (Choose("终点 (秒)", "End (s)"), _out, 50));
+            range.Controls.Add(_range, 0, 1);
+            var effects = Section(Choose("音频效果", "Effects"), switches, 100);
+            effects.Margin = new Padding(6, 0, 0, 0);
+            _effects = Fields((Choose("音量 %", "Gain %"), _gain, 34), (Choose("淡入 (毫秒)", "Fade in (ms)"), _attack, 33),
+                (Choose("淡出 (毫秒)", "Fade out (ms)"), _release, 33));
+            effects.Controls.Add(_effects, 0, 1);
+            settings.Controls.Add(range, 0, 0);
+            settings.Controls.Add(effects, 1, 0);
+            panel.Controls.Add(settings, 0, 1);
             Controls.Add(panel);
             Info.Text = Choose("波形显示原音频，效果用于试听和 16 位 WAV 导出。", "Effects apply to preview and export as 16-bit WAV.");
-            _range.Enabled = _effects.Enabled = Play.Enabled = Export.Enabled =
+            all.Enabled = _mono.Enabled = _reverse.Enabled = _range.Enabled = _effects.Enabled = Play.Enabled = Export.Enabled =
                 _zoomIn.Enabled = _zoomOut.Enabled = fit.Enabled = zoomTo.Enabled = false;
             Plot.WindowChanged += () =>
             {
@@ -80,7 +98,7 @@ namespace ErrorReportLauncher
                 _out.Value = (decimal)Plot.End / Plot.Wave.Rate;
                 _busy = false;
                 _duration.Text = Choose("选中 ", "Selected ") + $"{(Plot.End - Plot.Start) / (double)Plot.Wave.Rate:0.00000} s";
-                zoomTo.Enabled = Plot.End - Plot.Start < Plot.Wave.Frames;
+                all.Enabled = zoomTo.Enabled = Plot.End - Plot.Start < Plot.Wave.Frames;
                 Hint();
             };
             _in.ValueChanged += (_, _) => EditRange(true);
@@ -111,7 +129,7 @@ namespace ErrorReportLauncher
             _name = name + "-clip";
             _format.Text = $"{wave.Rate:N0} Hz  ·  {wave.SourceBits} bit  ·  " +
                 (wave.Channels == 1 ? Choose("单声道", "Mono") : Choose("立体声", "Stereo"));
-            _range.Enabled = _effects.Enabled = Play.Enabled = Export.Enabled = true;
+            _reverse.Enabled = _range.Enabled = _effects.Enabled = Play.Enabled = Export.Enabled = true;
             _mono.Enabled = wave.Channels == 2;
             _mono.Checked = _reverse.Checked = false;
             _gain.Value = 100;

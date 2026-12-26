@@ -24,6 +24,7 @@ $null = [IO.Directory]::CreateDirectory($scratch)
 $store = [Activator]::CreateInstance($storeType, @((Join-Path $scratch 'drafts').PSObject.BaseObject))
 $leaseField = $formType.GetField('_draftLease', $instance)
 $changed = $formType.GetField('_projectChanged', $instance)
+$recover = $formType.GetMethod('RestoreDraftCore', $instance)
 $form = $null
 $restored = $null
 $lease = $null
@@ -47,21 +48,39 @@ function Wait-ForAutosave([Windows.Forms.Timer]$Timer) {
 
 try {
     $form = New-LauncherForm
-    $null = $formType.GetMethod('ChooseProjectMode', $instance).Invoke($form, @($mode))
+    $create = $formType.GetMethod('CreateCppProject', $instance)
+    $collision = (Join-Path $scratch 'Existing.ermproj').PSObject.BaseObject
+    $null = [IO.Directory]::CreateDirectory((Join-Path $scratch 'Existing'))
+    try {
+        $null = $create.Invoke($form, @($collision))
+        throw 'The project creator accepted an existing directory.'
+    } catch {
+        if ($_.Exception.GetBaseException() -isnot [IO.IOException]) { throw }
+    }
+    if ($null -ne (Get-Field $form '_projectMode') -or $null -ne (Get-Field $form '_projectPath')) {
+        throw 'An unsuccessful create left the mode picker.'
+    }
+    $newFile = (Join-Path $scratch 'Initial.ermproj').PSObject.BaseObject
+    $initial = $create.Invoke($form, @($newFile))
+    if ((Get-Field $form '_projectMode') -ne $mode -or (Get-Field $form '_projectPath') -ne $initial -or
+        ![IO.File]::Exists((Join-Path $scratch 'Initial\flow.cpp')) -or
+        ![IO.File]::Exists((Join-Path $scratch 'Initial\PopupFlow.h'))) {
+        throw 'Creating a C++ project did not bind a complete project folder.'
+    }
     $flow = Get-Field $form '_flowPage'
     $editor = Get-Field $flow '_template'
     $null = $editor.Handle
     $timer = Get-Field $form '_draftTimer'
     $timer.Interval = 20
-    $editor.Text = $template
-    if (!$changed.GetValue($form) -or !$timer.Enabled) { throw 'Changing a project did not arm autosave.' }
+    $lease = $store.Create()
+    $leaseField.SetValue($form, $lease)
     $popups = Get-Field $form '_popups'
     $popups[0].Function = [Enum]::Parse($functionType, 'Custom')
     $popups[0].Title = 'Autosaved popup'
     $popups[0].CustomIcon = $icon
     $formType.GetField('_executableIcon', $instance).SetValue($form, $icon)
-    $lease = $store.Create()
-    $leaseField.SetValue($form, $lease)
+    $editor.Text = $template
+    if (!$changed.GetValue($form) -or !$timer.Enabled) { throw 'Changing a project did not arm autosave.' }
     Wait-ForAutosave $timer
     if ($store.ListAvailable().Count -ne 0) { throw 'A live draft is visible from another project window.' }
     if ($lease.Read().FlowCode -cne $template) { throw 'The timer snapshot lost the edited code.' }
@@ -70,7 +89,7 @@ try {
     $form.Dispose()
     $form = $null
     $items = $store.ListAvailable()
-    if ($items.Count -ne 1 -or $items[0].ProjectPath -ne $null) { throw 'An untitled draft could not be discovered after closing the window.' }
+    if ($items.Count -ne 1 -or $items[0].ProjectPath -ne $initial) { throw 'A project draft could not be discovered after closing the window.' }
     $lease = $store.TryOpen($items[0].Id)
     if ($null -eq $lease) { throw 'Could not claim the closed window draft.' }
     $snapshot = $lease.Read()
@@ -80,13 +99,51 @@ try {
     }
 
     $restored = New-LauncherForm
-    $null = $formType.GetMethod('RestoreDraft', $instance).Invoke($restored, @($lease))
+    $unexpectedPicker = [Func[string,string]] { param($oldPath) throw 'A saved project unexpectedly asked for a new folder.' }
+    $result = $recover.Invoke($restored, @($lease, $unexpectedPicker))
     $restoredEditor = Get-Field (Get-Field $restored '_flowPage') '_template'
-    if ($restoredEditor.Text -cne $snapshot.FlowCode -or (Get-Field $restored '_projectMode') -ne $mode -or !$changed.GetValue($restored)) {
-        throw 'The recovered window did not restore the mode and unsaved code.'
+    if ($result -ne $initial -or $restoredEditor.Text -cne $snapshot.FlowCode -or
+        $projectType::Load($initial).FlowCode -cne $snapshot.FlowCode -or
+        (Get-Field $restored '_projectMode') -ne $mode -or !$changed.GetValue($restored)) {
+        throw 'The recovered window did not restore the project, mode and unsaved code.'
     }
     $null = $formType.GetMethod('ClearDraft', $instance).Invoke($restored, $null)
     if ($store.ListAvailable().Count -ne 0) { throw 'Discarding the owned draft left a recovery entry.' }
+    $restored.Dispose()
+
+    # Simulate a draft saved before C++ projects required their own folder.
+    $snapshot.ProjectPath = $null
+    $snapshot.SettingsFingerprint = $null
+    $lease = $store.Create()
+    try { $lease.Save($snapshot) } finally { $lease.Dispose() }
+    $restored = New-LauncherForm
+    $cancel = [Func[string,string]] { param($oldPath) return $null }
+    $lease = $store.TryOpen($store.ListAvailable()[0].Id)
+    $result = $recover.Invoke($restored, @($lease, $cancel))
+    if ($null -ne $result -or $null -ne (Get-Field $restored '_projectMode') -or $store.ListAvailable().Count -ne 1) {
+        throw 'Cancelling recovery must leave the mode picker and original draft intact.'
+    }
+    $select = [Func[string,string]] { param($oldPath) Join-Path $scratch 'Recovered.ermproj' }
+    $lease = $store.TryOpen($store.ListAvailable()[0].Id)
+    $result = $recover.Invoke($restored, @($lease, $select))
+    $recovered = $projectType::Load($result)
+    if ($result -ne (Join-Path $scratch 'Recovered\Recovered.ermproj') -or $recovered.FlowCode -cne $snapshot.FlowCode -or
+        $recovered.Popups[0].CustomIcon -cne $icon -or (Get-Field $restored '_projectPath') -ne $result -or
+        $changed.GetValue($restored) -or $store.ListAvailable().Count -ne 0) {
+        throw 'Detached recovery must persist the full C++ project before consuming its draft.'
+    }
+
+    $legacyFile = Join-Path $scratch 'Legacy.ermproj'
+    $legacySettings = '{"Version":2,"Mode":2,"LogFolder":"","UseRuntimeFolder":true,"Popups":[],"FlowCode":"// embedded","FlowSourcePath":"external.cpp"}'
+    [IO.File]::WriteAllText($legacyFile, $legacySettings)
+    $legacy = $projectType::Load($legacyFile)
+    $destination = (Join-Path $scratch 'Migrated.ermproj').PSObject.BaseObject
+    $converted = $formType.GetMethod('SaveCppFolder', $static).Invoke($null, @($legacy, $destination))
+    $migrated = $projectType::Load($converted)
+    if ($migrated.FlowCode -cne '// embedded' -or $migrated.FlowSourcePath -ne (Join-Path $scratch 'Migrated\flow.cpp') -or
+        [IO.File]::ReadAllText($legacyFile) -cne $legacySettings) {
+        throw 'Converting a legacy project must use its embedded code and leave the original project untouched.'
+    }
 
     $project = $snapshot.Settings
     $project.FlowCode = 'void RunFlow() {}'
@@ -132,4 +189,4 @@ try {
     }
 }
 
-Write-Output 'Autosave preserves current code, popups and icons, isolates live drafts, restores untitled work, and checks the original project.'
+Write-Output 'Autosave preserves current code, popups and icons, isolates live drafts, restores saved projects and migrates detached C++ drafts.'

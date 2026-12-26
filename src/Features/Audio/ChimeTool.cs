@@ -23,12 +23,12 @@ namespace ErrorReportLauncher
     {
         private readonly ListBox _notes = new ListBox
         {
-            Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false,
-            HorizontalScrollbar = true, AccessibleName = Choose("音符列表", "Notes")
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, IntegralHeight = false,
+            DrawMode = DrawMode.OwnerDrawFixed, AccessibleName = Choose("音符列表", "Notes")
         };
-        private readonly ComboBox _pitch = Choice(Choose("音高", "Pitch"), 78,
+        private readonly ComboBox _pitch = Choice(Choose("音高", "Pitch"), 60,
             new[] { ChimeNote.Name(-1) }.Concat(Enumerable.Range(36, 61).Select(ChimeNote.Name)).ToArray());
-        private readonly ComboBox _voice = Choice(Choose("音色", "Voice"), 116,
+        private readonly ComboBox _voice = Choice(Choose("音色", "Voice"), 106,
             Enumerable.Range(0, 4).Select(ChimeNote.Timbre).ToArray());
         private readonly NumericUpDown _level = ValueBox(Choose("音符音量百分比", "Note level %"), 0, 100, 75);
         private readonly NumericUpDown _beats = ValueBox(Choose("拍数", "Beats"), 0, 4, 1);
@@ -48,7 +48,7 @@ namespace ErrorReportLauncher
         public ChimeTool() : base(false)
         {
             _saved = _song.Encode();
-            var panel = Panel(0, 100, 0, 0, 0, 0);
+            var panel = Panel(0, 100, -128);
             var preset = Choice(Choose("预设", "Preset"), 134, Choose("晨光", "First light"),
                 Choose("林间回声", "Grove echo"), Choose("落幕", "Curtain call"), Choose("涟漪", "Ripple"));
             var use = Button(Choose("载入预设", "Use preset"), () =>
@@ -68,17 +68,49 @@ namespace ErrorReportLauncher
             _raise = Button(Choose("整体升半音", "All +1 semitone"), () => Transpose(1));
             _beats.DecimalPlaces = 2;
             _beats.Minimum = _beats.Increment = 0.25m;
-            var body = Columns(-254, 100);
-            body.Controls.Add(_notes, 0, 0);
-            body.Controls.Add(Plot, 1, 0);
-            panel.Controls.Add(Row(preset, use, open, save, _undoButton, _redoButton), 0, 0);
+            var actions = Toolbar(preset, use, null, open, save, _undoButton, _redoButton);
+            actions.Margin = new Padding(0, 0, 0, 8);
+            panel.Controls.Add(actions, 0, 0);
+
+            var body = Columns(52, 48);
+            var notes = Section(Choose("音符列表", "Notes"), _status, 0, 100, 0);
+            notes.Margin = new Padding(0, 0, 6, 0);
+            var header = new Panel
+            {
+                Dock = DockStyle.Fill, Height = 28, BackColor = UiTheme.Canvas, Margin = new Padding(3, 3, 3, 0)
+            };
+            header.Paint += (_, e) => DrawNoteRow(e.Graphics, new Rectangle(0, 0, _notes.ClientSize.Width, header.Height));
+            _notes.ClientSizeChanged += (_, _) => header.Invalidate();
+            _notes.Margin = new Padding(3, 0, 3, 3);
+            _notes.DrawItem += DrawNote;
+            _notes.FontChanged += (_, _) => _notes.ItemHeight = _notes.Font.Height * 2;
+            _notes.ItemHeight = _notes.Font.Height * 2;
+            notes.Controls.Add(header, 0, 1);
+            notes.Controls.Add(_notes, 0, 2);
+            foreach (var button in new[] { _insert, _copy, _delete, _up, _down })
+                button.Padding = new Padding(5, 0, 5, 0);
+            notes.Controls.Add(Toolbar(_insert, _copy, _delete, null, _up, _down), 0, 3);
+            body.Controls.Add(notes, 0, 0);
+            var waveform = Section(Choose("音序波形", "Waveform"), _frequency, 100, 0);
+            waveform.Margin = new Padding(6, 0, 0, 0);
+            waveform.Controls.Add(Plot, 0, 1);
+            waveform.Controls.Add(Toolbar(_lower, _raise), 0, 2);
+            body.Controls.Add(waveform, 1, 0);
             panel.Controls.Add(body, 0, 1);
-            panel.Controls.Add(Row(_insert, _copy, _delete, _up, _down, _lower, _raise), 0, 2);
-            panel.Controls.Add(Row(Label(Choose("音高", "Pitch")), _pitch, Label(Choose("拍数", "Beats")), _beats,
-                Label(Choose("音色", "Voice")), _voice, Label(Choose("音量 %", "Level %")), _level, _frequency), 0, 3);
-            panel.Controls.Add(Row(Label(Choose("速度 BPM", "BPM")), _bpm, Label(Choose("总音量 %", "Master %")), _volume,
-                Label(Choose("发声占比 %", "Gate %")), _gate, _status), 0, 4);
-            panel.Controls.Add(UiTheme.NewFooter(Info, Play, Stop, Export), 0, 5);
+
+            var settings = Columns(52, 48);
+            settings.Margin = new Padding(0, 12, 0, 0);
+            var note = Section(Choose("当前音符", "Selected note"), "", 100);
+            note.Margin = new Padding(0, 0, 6, 0);
+            note.Controls.Add(Fields((Choose("音高", "Pitch"), _pitch, 21), (Choose("拍数", "Beats"), _beats, 20),
+                (Choose("音色", "Voice"), _voice, 36), (Choose("音量 %", "Level %"), _level, 23)), 0, 1);
+            var mix = Section(Choose("全局设置", "Sequence settings"), "", 100);
+            mix.Margin = new Padding(6, 0, 0, 0);
+            mix.Controls.Add(Fields((Choose("速度 BPM", "Tempo (BPM)"), _bpm, 36),
+                (Choose("总音量 %", "Master %"), _volume, 32), (Choose("发声占比 %", "Gate %"), _gate, 32)), 0, 1);
+            settings.Controls.Add(note, 0, 0);
+            settings.Controls.Add(mix, 1, 0);
+            panel.Controls.Add(settings, 0, 2);
             Controls.Add(panel);
 
             _notes.SelectedIndexChanged += (_, _) => { if (!_busy && _notes.SelectedIndex >= 0) ShowNote(); };
@@ -89,6 +121,48 @@ namespace ErrorReportLauncher
             _delay.Tick += (_, _) => Render();
             ToolDrop.Attach(this, paths => OpenSequence(paths[0]));
             Rebuild(0, true);
+        }
+
+        private void DrawNote(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _notes.Items.Count) return;
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using var fill = new SolidBrush(selected ? UiTheme.Selection : SystemColors.Window);
+            e.Graphics.FillRectangle(fill, e.Bounds);
+            DrawNoteRow(e.Graphics, e.Bounds, e.Index, selected);
+            e.DrawFocusRectangle();
+        }
+
+        private void DrawNoteRow(Graphics graphics, Rectangle row, int index = -1, bool selected = false)
+        {
+            void Cell(int left, int right, string value, Color color)
+            {
+                var bounds = new Rectangle(row.Left + row.Width * left / 100, row.Top,
+                    row.Width * (right - left) / 100, row.Height);
+                TextRenderer.DrawText(graphics, value, _notes.Font, bounds, selected ? UiTheme.SelectionText : color,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                    TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+            }
+            if (index < 0)
+            {
+                Cell(3, 13, Choose("序号", "#"), UiTheme.MutedInk);
+                Cell(13, 27, Choose("音高", "Pitch"), UiTheme.MutedInk);
+                Cell(27, 54, Choose("拍数", "Beats"), UiTheme.MutedInk);
+                Cell(54, 83, Choose("音色", "Voice"), UiTheme.MutedInk);
+                Cell(83, 99, Choose("音量", "Level"), UiTheme.MutedInk);
+                return;
+            }
+            var note = (ChimeNote)_notes.Items[index];
+            using var rule = new Pen(UiTheme.Line);
+            graphics.DrawLine(rule, row.Left, row.Bottom - 1, row.Right, row.Bottom - 1);
+            Cell(3, 13, (index + 1).ToString("00"), UiTheme.MutedInk);
+            Cell(13, 27, ChimeNote.Name(note.Pitch), UiTheme.Accent);
+            Cell(27, 54, $"{note.Ticks / 4.0:0.##}", UiTheme.Ink);
+            if (note.Pitch >= 0)
+            {
+                Cell(54, 83, ChimeNote.Timbre(note.Voice), UiTheme.Ink);
+                Cell(83, 99, note.Level + "%", UiTheme.MutedInk);
+            }
         }
 
         private void LoadSong(Chime song)

@@ -17,7 +17,6 @@ namespace ErrorReportLauncher
         [DataMember(EmitDefaultValue = false)] public string? SettingsFingerprint { get; set; }
         [DataMember(EmitDefaultValue = false)] public string? FlowCode { get; set; }
         [DataMember(EmitDefaultValue = false)] public string? FlowBaseline { get; set; }
-        [DataMember(EmitDefaultValue = false)] public string? ExternalSourcePath { get; set; }
         [DataMember(EmitDefaultValue = false)] public string? PackagePath { get; set; }
         [DataMember(EmitDefaultValue = false)] public Dictionary<string, string>? FlowPackage { get; set; }
     }

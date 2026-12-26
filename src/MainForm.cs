@@ -32,7 +32,8 @@ namespace ErrorReportLauncher
         private int _rowHeight = 44;
         private int _selectedSequenceIndex = -1;
         private bool _repositioning;
-        private bool _workspaceRedrawPending;
+        private bool _redrawPending;
+        private bool _includeMenu;
 
         internal MainForm(Action<LauncherProject?, string?, ProjectDraftStore.Lease?> showProjectWindow)
         {
@@ -58,15 +59,24 @@ namespace ErrorReportLauncher
             _workspace.Controls.AddRange(new[] { _sequencePage, _flowPage, _modePicker });
             Controls.Add(_workspace);
             BuildMenuBar();
-            Shown += (_, _) => QueueWorkspaceRedraw();
-            Activated += (_, _) => QueueWorkspaceRedraw();
-            ResizeEnd += (_, _) => QueueWorkspaceRedraw();
+            Shown += (_, _) => QueueWindowRedraw();
+            VisibleChanged += (_, _) =>
+            {
+                if (Visible) QueueWindowRedraw();
+                else CancelWindowRedraw();
+            };
+            Activated += (_, _) =>
+            {
+                if (_projectMode == ProjectMode.CppFlow && !_restoringProject) _flowPage.CheckProjectSource();
+                QueueWindowRedraw();
+            };
+            ResizeEnd += (_, _) => QueueWindowRedraw();
             FormWindowState previousState = WindowState;
             Resize += (_, _) =>
             {
                 if (previousState == WindowState) return;
                 previousState = WindowState;
-                QueueWorkspaceRedraw();
+                QueueWindowRedraw();
             };
             _popups.Add(new PopupDefinition
             {
@@ -192,7 +202,7 @@ namespace ErrorReportLauncher
             choices.SetColumnSpan(header, 2);
 
             var sequence = NewButton(UiStrings.SequentialMode, () => ChooseProjectMode(ProjectMode.Sequential), LauncherAction.ChooseSequential);
-            var cpp = NewButton(UiStrings.CppFlowMode, () => ChooseProjectMode(ProjectMode.CppFlow), LauncherAction.ChooseCpp);
+            var cpp = NewButton(UiStrings.CppFlowMode, StartCppProject, LauncherAction.ChooseCpp);
             sequence.Dock = cpp.Dock = DockStyle.Fill;
             choices.Controls.Add(sequence, 0, 1);
             choices.Controls.Add(cpp, 0, 2);
@@ -298,23 +308,44 @@ namespace ErrorReportLauncher
             UpdateStatus();
             _flowPage.RefreshPopups(preferredIndex);
             _updatePopupMenuActions?.Invoke();
-            QueueWorkspaceRedraw();
+            QueueWindowRedraw(includeMenu: false);
         }
 
-        private void QueueWorkspaceRedraw()
+        private void QueueWindowRedraw(bool includeMenu = true)
         {
-            if (_workspaceRedrawPending || !IsHandleCreated || !Visible || WindowState == FormWindowState.Minimized) return;
+            if (Disposing || IsDisposed || !IsHandleCreated || !Visible || WindowState == FormWindowState.Minimized) return;
 
-            _workspaceRedrawPending = true;
-            // Repaint once the page's visibility and layout changes have completed.
-            BeginInvoke((MethodInvoker)(() =>
-            {
-                _workspaceRedrawPending = false;
-                if (!IsDisposed && Visible && WindowState != FormWindowState.Minimized)
-                {
-                    _workspace.Refresh();
-                }
-            }));
+            // Shown and a nested BeginInvoke can both run before the first WM_PAINT.
+            // Coalesce requests, but never let a list update hide a full-window request.
+            _includeMenu |= includeMenu;
+            if (_redrawPending) return;
+            _redrawPending = true;
+            Application.Idle += RedrawAfterLayout;
+        }
+
+        private void RedrawAfterLayout(object? sender, EventArgs e)
+        {
+            bool includeMenu = _includeMenu;
+            CancelWindowRedraw();
+            if (Disposing || IsDisposed || !IsHandleCreated || !Visible || WindowState == FormWindowState.Minimized) return;
+
+            _workspace.Refresh();
+            // The MenuStrip has its own HWND beside the workspace. Hover invalidates
+            // only one item, so explicitly repaint the entire strip after layout.
+            if (includeMenu) MainMenuStrip?.Refresh();
+        }
+
+        private void CancelWindowRedraw()
+        {
+            if (_redrawPending) Application.Idle -= RedrawAfterLayout;
+            _redrawPending = false;
+            _includeMenu = false;
+        }
+
+        protected override void OnHandleDestroyed(EventArgs e)
+        {
+            CancelWindowRedraw();
+            base.OnHandleDestroyed(e);
         }
 
         private void SelectSequenceRow(int index)
@@ -425,6 +456,12 @@ namespace ErrorReportLauncher
             }
             if (editor.ShowDialog(this) == DialogResult.OK && editor.Result is not null)
             {
+                if (rename is { CallCount: > 0 } && !_flowPage.MatchesRenameSource(rename.OriginalCode))
+                {
+                    MessageBox.Show(this, UiStrings.FlowChangedRetry, UiStrings.RenamePopupCall,
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 ApplyPopupEdit(index, editor.Result, rename);
             }
         }

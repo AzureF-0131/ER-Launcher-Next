@@ -45,14 +45,14 @@ namespace ErrorReportLauncher
                 { ShortcutKeyDisplayString = "Ctrl+Y" };
             var replace = CreateReplaceItem();
             _editMenu.DropDownItems.AddRange(new ToolStripItem[] { add, edit, copy, delete, replace, new ToolStripSeparator(), undoList, redoList });
-            ToolStripMenuItem? longSource = null;
+            ToolStripMenuItem? openInEditor = null;
 
             void UpdatePopupActions()
             {
                 int index = SelectedIndex();
                 add.Enabled = CanEdit();
                 replace.Enabled = CanReplacePopupText;
-                if (longSource != null) longSource.Enabled = SourceFlowPage != null;
+                if (openInEditor != null) openInEditor.Enabled = _flowPage.CanOpenInEditor;
                 edit.Enabled = copy.Enabled = delete.Enabled = add.Enabled && index >= 0 && index < _popups.Count;
                 undoList.Enabled = CanEdit() && _popupUndo.Count > 0;
                 redoList.Enabled = CanEdit() && _popupRedo.Count > 0;
@@ -67,9 +67,9 @@ namespace ErrorReportLauncher
                 _flowPage.PopupSelectionChanged += (_, _) => UpdatePopupActions();
                 _flowPage.ProjectChanged += (_, _) => UpdatePopupActions();
                 _flowPage.AddCodeMenuItems(_editMenu);
-                longSource = new ToolStripMenuItem(UiStrings.OpenLongSource, null, (_, _) => ShowLongSourceEditor(),
-                    Keys.Control | Keys.Alt | Keys.E) { Name = "longSource" };
-                _editMenu.DropDownItems.Add(longSource);
+                openInEditor = new ToolStripMenuItem(UiStrings.OpenInEditor, null, (_, _) => _flowPage.OpenInEditor(),
+                    Keys.Control | Keys.Alt | Keys.E) { Name = "openInEditor" };
+                _editMenu.DropDownItems.Add(openInEditor);
                 _flowPage.AddBuildMenuItems(_generateMenu.DropDownItems, generateShortcut);
             }
             else

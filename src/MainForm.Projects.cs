@@ -62,6 +62,7 @@ namespace ErrorReportLauncher
             });
             menu.Items.AddRange(new ToolStripItem[] { project, _editMenu, _generateMenu, CreateToolsMenu(), CreateLanguageMenu(), CreateHelpMenu() });
             MainMenuStrip = menu;
+            menu.HandleCreated += (_, _) => QueueWindowRedraw();
             Controls.Add(menu);
         }
 
@@ -111,21 +112,24 @@ namespace ErrorReportLauncher
             {
                 string fullPath = Path.GetFullPath(path);
                 LauncherProject project = LauncherProject.Load(fullPath);
-                if (_projectMode is ProjectMode mode && project.Mode != mode)
+                bool newWindow = _projectMode is ProjectMode mode && project.Mode != mode;
+                if (!newWindow)
+                {
+                    if (!ConfirmProjectChange()) return;
+                    // Flushing pending edits can change the same file we just read.
+                    if (string.Equals(_projectPath, fullPath, StringComparison.OrdinalIgnoreCase))
+                        project = LauncherProject.Load(fullPath);
+                }
+                if (project.Mode == ProjectMode.CppFlow && !project.UsesProjectFolder)
+                {
+                    string? destination = SelectProjectDestination(fullPath, false, UiStrings.ConvertCppProjectTitle);
+                    if (destination is null) return;
+                    fullPath = SaveCppFolder(project, destination);
+                }
+                if (newWindow)
                 {
                     _showProjectWindow(project, fullPath, null);
                     return;
-                }
-                if (_projectChanged)
-                {
-                    if (!ConfirmProjectChange())
-                    {
-                        return;
-                    }
-                    if (!_projectChanged && string.Equals(_projectPath, fullPath, StringComparison.OrdinalIgnoreCase))
-                    {
-                        project = LauncherProject.Load(fullPath);
-                    }
                 }
                 ApplyProject(project, fullPath);
                 BeginInvoke((MethodInvoker)OfferOpenProjectDraft);
@@ -135,6 +139,52 @@ namespace ErrorReportLauncher
                 MessageBox.Show(this, UiStrings.OpenProjectFailedPrefix + error.Message, UiStrings.OpenProjectFailed,
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        private string? SelectProjectDestination(string? path, bool inFolder, string title)
+        {
+            string? directory = Path.GetDirectoryName(path);
+            if (inFolder) directory = Path.GetDirectoryName(directory);
+            using var dialog = new SaveFileDialog
+            {
+                Title = title, Filter = LauncherProject.Filter,
+                DefaultExt = LauncherProject.Extension, AddExtension = true, OverwritePrompt = false,
+                FileName = Path.GetFileNameWithoutExtension(path) ?? UiStrings.LauncherName,
+                InitialDirectory = Directory.Exists(directory) ? directory : string.Empty, RestoreDirectory = true,
+            };
+            return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
+        }
+
+        private void StartCppProject()
+        {
+            if (_projectMode.HasValue) return;
+            try
+            {
+                string? destination = SelectProjectDestination(null, false, UiStrings.SelectProjectParentAndName);
+                if (destination is not null) RecentProjects.Record(CreateCppProject(destination));
+            }
+            catch (Exception error)
+            {
+                MessageBox.Show(this, UiStrings.SaveProjectFailedPrefix + error.Message, UiStrings.SaveProjectFailed,
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private string CreateCppProject(string selectedPath)
+        {
+            var project = CaptureProject(ProjectMode.CppFlow);
+            string path = SaveCppFolder(project, selectedPath);
+            LoadProject(project, path);
+            return path;
+        }
+
+        private static string SaveCppFolder(LauncherProject project, string selectedPath)
+        {
+            // Legacy projects may contain embedded code or just popup definitions.
+            // Never bind a new project to the old external source path.
+            project.FlowCode = CppFlowProject.NormalizeCode(project.FlowCode ??
+                CppFlowProject.GenerateTemplate(project.Popups.Select(popup => popup.CallName), UiLanguage.IsChinese));
+            return project.SaveNewFolder(selectedPath);
         }
 
         private void ChooseProjectMode(ProjectMode mode)
@@ -160,10 +210,16 @@ namespace ErrorReportLauncher
             _saveAndExitItem.Enabled = !_flowPage.IsCompiling;
             ConfigureWorkflowMenus(mode);
             UpdateProjectTitle();
-            QueueWorkspaceRedraw();
+            QueueWindowRedraw();
         }
 
         internal void ApplyProject(LauncherProject project, string path)
+        {
+            LoadProject(project, path);
+            RecentProjects.Record(path);
+        }
+
+        private void LoadProject(LauncherProject project, string path)
         {
             ClearDraft();
             _restoringProject = true;
@@ -181,11 +237,11 @@ namespace ErrorReportLauncher
                 _restoringProject = false;
                 _updatePopupMenuActions?.Invoke();
             }
-            RecentProjects.Record(path);
         }
 
         private void ApplyProjectSettings(LauncherProject project)
         {
+            _flowPage.DetachProjectSource();
             _popups.Clear();
             _popups.AddRange(project.Popups.Select(popup => popup.Clone()));
             _popupUndo.Clear();
@@ -202,27 +258,13 @@ namespace ErrorReportLauncher
             {
                 return false;
             }
+            if (!saveAs && mode == ProjectMode.CppFlow && !_flowPage.FlushProjectSource()) return false;
             string? path = _projectPath;
             bool createFolder = saveAs || path is null || _openedProject?.UsesProjectFolder != true;
             if (createFolder)
             {
-                string? initialDirectory = Path.GetDirectoryName(path);
-                if (_openedProject?.UsesProjectFolder == true)
-                {
-                    initialDirectory = Path.GetDirectoryName(initialDirectory);
-                }
-                using var dialog = new SaveFileDialog
-                {
-                    Title = UiStrings.SelectProjectParentAndName, Filter = LauncherProject.Filter,
-                    DefaultExt = LauncherProject.Extension, AddExtension = true, OverwritePrompt = false,
-                    FileName = Path.GetFileNameWithoutExtension(path) ?? UiStrings.LauncherName,
-                    InitialDirectory = initialDirectory ?? string.Empty, RestoreDirectory = true,
-                };
-                if (dialog.ShowDialog(this) != DialogResult.OK)
-                {
-                    return false;
-                }
-                path = dialog.FileName;
+                path = SelectProjectDestination(path, _openedProject?.UsesProjectFolder == true, UiStrings.SelectProjectParentAndName);
+                if (path is null) return false;
             }
 
             try
@@ -323,18 +365,20 @@ namespace ErrorReportLauncher
 
         private bool ConfirmProjectChange()
         {
+            bool cpp = _projectMode == ProjectMode.CppFlow;
+            if (cpp && _flowPage.HasPendingSourceChanges && !_flowPage.FlushProjectSource())
+            {
+                return MessageBox.Show(this, UiStrings.DiscardUnsyncedSource, UiStrings.SaveProject,
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK;
+            }
             if (!_projectChanged)
             {
                 return true;
             }
-            DialogResult result = MessageBox.Show(this, UiStrings.ConfirmSaveChanges, UiStrings.SaveProject,
+            DialogResult result = MessageBox.Show(this, cpp ? UiStrings.ConfirmSaveCppSettings : UiStrings.ConfirmSaveChanges, UiStrings.SaveProject,
                 MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button3);
-            if (result == DialogResult.No)
-            {
-                ClearDraft();
-                return true;
-            }
-            return result == DialogResult.Yes && SaveProject();
+            // Only discard the draft once switching projects or closing actually succeeds.
+            return result == DialogResult.No || (result == DialogResult.Yes && SaveProject());
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
@@ -350,6 +394,7 @@ namespace ErrorReportLauncher
                 e.Cancel = !ConfirmProjectChange();
                 if (!e.Cancel)
                 {
+                    ClearDraft();
                     _flowPage.SaveCompilerPreference();
                 }
             }

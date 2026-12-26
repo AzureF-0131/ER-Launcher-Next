@@ -243,7 +243,10 @@ namespace ErrorReportLauncher
                 return false;
             var snapshot = (LauncherProject)MemberwiseClone();
             snapshot.SourceFolder = original.SourceFolder;
-            return snapshot.SerializeSettings().SequenceEqual(original._savedSettings);
+            // A source-only change must not mark a project dirty just because its
+            // JSON has different indentation or line endings (e.g. the bundled example).
+            var baseline = (LauncherProject)original.MemberwiseClone();
+            return snapshot.SerializeSettings().SequenceEqual(baseline.SerializeSettings());
         }
 
         private byte[] SerializeSettings()

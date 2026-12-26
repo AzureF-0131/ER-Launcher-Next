@@ -1,4 +1,7 @@
-param([Parameter(Mandatory = $true)] [string]$LauncherPath)
+param(
+    [Parameter(Mandatory = $true)] [string]$LauncherPath,
+    [switch]$Published
+)
 
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $LauncherPath).Path
@@ -15,6 +18,32 @@ $expected += Get-ChildItem -LiteralPath "$root\native\include" -File -Recurse -F
 $actual = @($resources | Where-Object { $_.StartsWith('CppFlow/') })
 $diff = Compare-Object -ReferenceObject $expected -DifferenceObject $actual -CaseSensitive
 if ($diff) { throw "Incorrect C++ package paths: $($diff.InputObject -join ', ')" }
+
+foreach ($icon in 'Launcher.ico', 'Project.ico') {
+    $stream = $assembly.GetManifestResourceStream("ErrorReportLauncher.Assets.$icon")
+    if ($null -eq $stream) { throw "Missing embedded $icon" }
+    try {
+        if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath "$root\Assets\$icon").Hash) {
+            throw "Embedded $icon differs from Assets\$icon"
+        }
+    } finally {
+        $stream.Dispose()
+    }
+}
+
+if ($Published) {
+    $folder = Split-Path -LiteralPath $exe
+    foreach ($file in 'LICENSE', 'README.txt', 'docs\guide.md', 'docs\audio.md', 'examples\ThreeVotes\PopupFlow.h') {
+        if (-not (Test-Path -LiteralPath "$folder\$file" -PathType Leaf)) { throw "Missing $file" }
+    }
+    if (-not $library::IsX64("$folder\ErrorReportMain.dll")) { throw 'Missing or invalid x64 playback DLL.' }
+    $project = $assembly.GetType('ErrorReportLauncher.LauncherProject', $true)
+    $sequential = $project::Load("$folder\examples\Sequential\Sequential.ermproj")
+    $cpp = $project::Load("$folder\examples\ThreeVotes\ThreeVotes.ermproj")
+    if ($sequential.Mode -ne 'Sequential' -or $sequential.Popups.Count -eq 0) { throw 'Invalid sequential example.' }
+    if ($cpp.Mode -ne 'CppFlow' -or -not $cpp.FlowCode) { throw 'Invalid C++ example.' }
+    Write-Output 'Portable package contents and both example projects passed.'
+}
 
 # Exercise the installed and local developer layouts without loading any DLLs.
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
@@ -45,4 +74,4 @@ try {
         Remove-Item -LiteralPath $fixture -Recurse -Force
     }
 }
-Write-Output 'Embedded C++ paths and native library discovery passed.'
+Write-Output 'Embedded icons, C++ paths and native library discovery passed.'

@@ -32,14 +32,7 @@ try {
     $flow = Get-Field $form '_flowPage'
     $editor = Get-Field $flow '_template'
     $null = $editor.Handle
-    $needsConfirmation = $flow.GetType().GetProperty('NeedsImportConfirmation', $private)
-    if ($needsConfirmation.GetValue($flow)) { throw 'The initial template should not require confirmation.' }
-    $editor.SelectAll()
-    $editor.SelectedText = 'work in progress'
-    $editor.Undo()
-    if (!$editor.CanRedo -or !$needsConfirmation.GetValue($flow)) { throw 'Import would silently clear redo history.' }
     $editor.Text = 'x' * 3999
-    if (!$needsConfirmation.GetValue($flow)) { throw 'Import would silently replace edited code.' }
     $editor.Select(3999, 0)
     $editor.SelectedText = 'zz'
     $event = [Windows.Forms.KeyPressEventArgs]::new([char]'(')
@@ -73,13 +66,6 @@ try {
     if ($editor.Text -cne $beforePaste) { throw 'Undo after an accepted replacement failed.' }
 
     $large = ('a' * 3999) + [char]::ConvertFromUtf32(0x1F600) + 'tail'
-    $source = Join-Path $scratch 'large.cpp'
-    [IO.File]::WriteAllText($source, $large)
-    $null = $flow.GetType().GetMethod('ReadSource', $private).Invoke($flow, @($source.PSObject.BaseObject, $false))
-    if (!$editor.ReadOnly -or $editor.TextLength -ne 3999 -or (Get-Field $flow '_draft') -cne $large) {
-        throw 'Import did not preserve the complete source alongside a safe read-only preview.'
-    }
-
     $capture = $formType.GetMethod('CaptureProject', $private)
     $project = $capture.Invoke($form, @($mode))
     $project.FlowCode = 'void RunFlow() {}'
@@ -89,21 +75,31 @@ try {
     $path = $project.SaveNewFolder((Join-Path $scratch 'Saved.ermproj'))
     $flow.RestoreProject($project)
     $null = $formType.GetMethod('SetProjectLocation', $private).Invoke($form, @($project, $path))
-    $reload = $flow.GetType().GetMethod('ReadProjectSource', $private)
+    $sync = $flow.GetType().GetMethod('CheckProjectSource', $private)
+    [IO.File]::WriteAllText($project.FlowSourcePath, $large)
+    $null = $sync.Invoke($flow, $null)
+    if (!$editor.ReadOnly -or $editor.TextLength -ne 3999 -or (Get-Field $flow '_draft') -cne $large) {
+        throw 'Did not preserve the complete source alongside a safe read-only preview.'
+    }
+    [IO.File]::WriteAllText($project.FlowSourcePath, $project.FlowCode)
+    $null = $sync.Invoke($flow, $null)
+    if ($editor.ReadOnly) { throw 'A short project source stayed read-only.' }
     $saveDraft = $formType.GetMethod('SaveDraft', $private)
-    $editor.Text = 'discard me'
+    $editor.Text = '// save to project'
     $leaseField.SetValue($form, $store.Create())
     $null = $saveDraft.Invoke($form, $null)
-    $null = $reload.Invoke($flow, @($project.FlowSourcePath))
+    $null = $sync.Invoke($flow, $null)
+    if ([IO.File]::ReadAllText($project.FlowSourcePath) -cne $editor.Text) { throw 'Inline source not written.' }
     if ((Get-Field $form '_projectChanged') -or $leaseField.GetValue($form) -or $store.ListAvailable().Count) {
-        throw 'A source-only refresh left discarded code in a recovery draft.'
+        throw 'A source-only sync left a stale recovery draft.'
     }
-    $editor.Text = 'discard this too'
+    $editor.Text = '// more work'
     (Get-Field $form '_popups')[0].Title = 'keep me'
     $leaseField.SetValue($form, $store.Create())
     $null = $saveDraft.Invoke($form, $null)
+    $null = $sync.Invoke($flow, $null)
     [IO.File]::WriteAllText($project.FlowSourcePath, 'void RunFlow() { return; }')
-    $null = $reload.Invoke($flow, @($project.FlowSourcePath))
+    $null = $sync.Invoke($flow, $null)
     $draft = $leaseField.GetValue($form).Read()
     if ($draft.FlowCode -cne $editor.Text -or $draft.FlowBaseline -cne $editor.Text -or
         $draft.Settings.Popups[0].Title -cne 'keep me' -or !(Get-Field $form '_projectChanged')) {
@@ -142,4 +138,4 @@ try {
     }
 }
 
-Write-Output 'Flow import, editing limits, refresh, package recovery and corrupt draft handling passed.'
+Write-Output 'Flow synchronization, editing limits, package recovery and corrupt draft handling passed.'

@@ -48,8 +48,10 @@ namespace ErrorReportLauncher
         {
             base.OnFontChanged(e);
             RowTemplate.Height = Font.Height + 14;
+            int selected = CurrentCell?.RowIndex ?? -1;
             if (RowCount > 0) RowCount = 0;
             ShowRows(_rows);
+            if (selected >= 0 && selected < RowCount) CurrentCell = this[0, selected];
         }
 
         public void Configure(params (string title, int weight)[] headers)
@@ -103,7 +105,8 @@ namespace ErrorReportLauncher
 
         protected override void OnColumnHeaderMouseClick(DataGridViewCellMouseEventArgs e)
         {
-            if (e.ColumnIndex >= 0 && _rows.Length > 0)
+            if (e.ColumnIndex >= 0 && _rows.Length > 0 &&
+                Columns[e.ColumnIndex].SortMode != DataGridViewColumnSortMode.NotSortable)
             {
                 if (_sortColumn >= 0) Columns[_sortColumn].HeaderCell.SortGlyphDirection = SortOrder.None;
                 _descending = _sortColumn == e.ColumnIndex && !_descending;

@@ -177,7 +177,8 @@ namespace ErrorReportLauncher
                     _source.ScrollToCaret();
                 }
             }
-            catch (Exception error) when (error is ArgumentException || error is IOException || error is UnauthorizedAccessException)
+            catch (Exception error) when (error is ArgumentException || error is IOException ||
+                error is InvalidDataException || error is UnauthorizedAccessException)
             {
                 _status.Text += Environment.NewLine + UiStrings.DebugSourceUnavailable;
             }

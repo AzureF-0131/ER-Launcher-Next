@@ -11,7 +11,7 @@ using static ErrorReportLauncher.UiLanguage;
 
 namespace ErrorReportLauncher
 {
-    internal abstract class AudioToolPage : UserControl, IToolCloseGuard
+    internal abstract class AudioToolPage : ToolPage, IToolCloseGuard
     {
         // SoundPlayer shares playback within the process. Stop the old timer as well as the old sound.
         private static AudioToolPage? _activePreview;
@@ -27,16 +27,12 @@ namespace ErrorReportLauncher
 
         protected AudioToolPage(bool interactive)
         {
-            AutoScaleMode = AutoScaleMode.None;
-            Dock = DockStyle.Fill;
             Plot = new WavePlot(interactive);
-            Info.AutoSize = false;
-            Info.AutoEllipsis = true;
-            Info.MinimumSize = new System.Drawing.Size(0, 30);
             Play = Button(Choose("低音量试听", "Quiet preview"), Preview);
             Stop = Button(Choose("停止", "Stop"), StopAudio);
             Stop.Enabled = false;
             Export = Button(Choose("导出 WAV…", "Export WAV…"), () => SaveAudio(this), true);
+            SetFooter(Info, Play, Stop, Export);
             _timer.Tick += (_, _) =>
             {
                 int frame = (int)(_clock.Elapsed.TotalSeconds * _rate);
@@ -47,18 +43,50 @@ namespace ErrorReportLauncher
             VisibleChanged += (_, _) => { if (!Visible) StopAudio(); };
         }
 
-        protected static NumericUpDown ValueBox(string label, int min, int max, int value, int width = 65) =>
+        // A null cell separates the left and right command groups.
+        protected static TableLayoutPanel Toolbar(params Control?[] controls)
+        {
+            var row = Columns(Array.ConvertAll(controls, control => control == null ? 100F : 0F));
+            row.AutoSize = true;
+            for (int i = 0; i < controls.Length; ++i)
+            {
+                if (controls[i] is Control control) row.Controls.Add(control, i, 0);
+            }
+            return row;
+        }
+
+        protected static TableLayoutPanel Fields(params (string Caption, Control Input, float Width)[] fields)
+        {
+            var grid = Columns(Array.ConvertAll(fields, field => field.Width));
+            grid.RowStyles.Clear();
+            grid.RowCount = 2;
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            for (int col = 0; col < fields.Length; ++col)
+            {
+                var (caption, input, _) = fields[col];
+                var label = Status(caption);
+                label.Margin = new Padding(3, 0, 3, 3);
+                input.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                grid.Controls.Add(label, col, 0);
+                grid.Controls.Add(input, col, 1);
+            }
+            return grid;
+        }
+
+        protected static NumericUpDown ValueBox(string label, int min, int max, int value) =>
             new NumericUpDown
             {
                 AccessibleName = label, Minimum = min, Maximum = max, Value = value,
-                Width = width, Anchor = AnchorStyles.Left
+                ForeColor = UiTheme.Ink, TextAlign = HorizontalAlignment.Right,
+                BorderStyle = UiTheme.UseSystemColors ? BorderStyle.Fixed3D : BorderStyle.FixedSingle
             };
 
         protected static ComboBox Choice(string label, int width, params string[] choices)
         {
             var box = new ComboBox
             {
-                AccessibleName = label, Width = width, DropDownStyle = ComboBoxStyle.DropDownList,
+                AccessibleName = label, Width = width, ForeColor = UiTheme.Ink, DropDownStyle = ComboBoxStyle.DropDownList,
                 Anchor = AnchorStyles.Left, MaxDropDownItems = 12, IntegralHeight = false
             };
             box.Items.AddRange(choices);

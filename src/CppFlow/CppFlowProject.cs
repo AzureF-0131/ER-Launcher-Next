@@ -31,11 +31,7 @@ namespace ErrorReportLauncher
             throw new IOException(UiStrings.FlowSourceConflict);
         }
 
-        public static string ReadCode(string path)
-        {
-            using var reader = new StreamReader(path, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true);
-            return NormalizeCode(reader.ReadToEnd());
-        }
+        public static string ReadCode(string path) => ProjectFlowFile.Read(path).Code;
 
         public static void WriteReferenceHeader(string destination)
         {
@@ -66,13 +62,6 @@ namespace ErrorReportLauncher
 
             WritePackage(project, popups, code, package);
             return Path.Combine(project, FlowFile);
-        }
-
-        public static string? FindPackage(string source)
-        {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(source))!;
-            return File.Exists(Path.Combine(directory, PopupsFile)) && File.Exists(Path.Combine(directory, FlowHeader))
-                ? directory : null;
         }
 
         public static Dictionary<string, string> ReadPackage(string directory)

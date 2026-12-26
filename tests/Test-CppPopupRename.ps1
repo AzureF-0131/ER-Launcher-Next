@@ -8,14 +8,22 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $LauncherPath).Path)
 $renameType = $assembly.GetType('ErrorReportLauncher.CppPopupRename', $true)
 $formType = $assembly.GetType('ErrorReportLauncher.MainForm', $true)
-$modeType = $assembly.GetType('ErrorReportLauncher.ProjectMode', $true)
-$projectType = $assembly.GetType('ErrorReportLauncher.LauncherProject', $true)
 $renameCall = $renameType.GetMethod('Create')
 $private = [Reflection.BindingFlags]'Instance,NonPublic'
 $openWindow = [Action[object,string,object]] { param($project, $path, $draft) }
 
 function Get-Field($Target, [string]$Name) {
     ,($Target.GetType().GetField($Name, $private).GetValue($Target))
+}
+
+function Assert-RenameSync([string]$Name, [string]$Code, [string]$Stage) {
+    $null = $sync.Invoke($flow, $null)
+    $preview = $Code.Substring(0, [Math]::Min(4000, $Code.Length))
+    if ($popups[0].CallName -cne $Name -or $editor.Text -cne $preview -or
+        $editor.ReadOnly -ne ($Code.Length -gt 4000) -or (Get-Field $flow '_draft') -cne $Code -or
+        [IO.File]::ReadAllText($file).Replace("`r`n", "`n") -cne $Code) {
+        throw "The popup name, preview, full code and project flow.cpp did not agree after $Stage."
+    }
 }
 
 $fixture = @'
@@ -87,11 +95,14 @@ if ($plan.UpdatedCode -cne $cases.Replace('replace', 'confirm') -or $plan.CallCo
 }
 
 $form = [Activator]::CreateInstance($formType, $private, $null, @($openWindow), $null)
-$file = Join-Path ([IO.Path]::GetTempPath()) ('erm-rename-' + [Guid]::NewGuid().ToString('N') + '.cpp')
+$destination = Join-Path ([IO.Path]::GetTempPath()) ('erm-rename-' + [Guid]::NewGuid().ToString('N') + '.ermproj')
+$projectPath = $null
 try {
-    $mode = [Enum]::Parse($modeType, 'CppFlow')
-    $null = $formType.GetMethod('ChooseProjectMode', $private).Invoke($form, @($mode))
+    $projectPath = $formType.GetMethod('CreateCppProject', $private).Invoke($form, @($destination.PSObject.BaseObject))
+    $folder = [IO.Path]::GetDirectoryName($projectPath)
+    $file = Join-Path $folder 'flow.cpp'
     $flow = Get-Field $form '_flowPage'
+    $sync = $flow.GetType().GetMethod('CheckProjectSource', $private)
     $editor = Get-Field $flow '_template'
     $null = $editor.Handle
     $popups = Get-Field $form '_popups'
@@ -101,42 +112,44 @@ try {
     $edited = $popups[0].Clone()
     $edited.CallName = 'confirm'
     $null = $apply.Invoke($form, [object[]]@(0, $edited, $generated))
-    if (!$editor.Text.Contains('show("confirm");') -or !$restore.Invoke($form, @($false)) -or $editor.Text -cne $generated.OriginalCode) {
-        throw 'Template regeneration interfered with the rename or its undo.'
-    }
+    Assert-RenameSync 'confirm' $generated.UpdatedCode 'template rename'
+    if (!$restore.Invoke($form, @($false))) { throw 'Could not undo template rename.' }
+    Assert-RenameSync 'popup1' $generated.OriginalCode 'template undo'
     $editor.Text = $fixture
     $plan = $flow.PreparePopupRename('popup1', 'confirm')
     $edited = $popups[0].Clone()
     $edited.CallName = 'confirm'
     $null = $apply.Invoke($form, [object[]]@(0, $edited, $plan))
-    if ($popups[0].CallName -cne 'confirm' -or $editor.Text -cne $expected) { throw 'The popup edit did not apply the rename.' }
-    if (!$restore.Invoke($form, @($false)) -or $popups[0].CallName -cne 'popup1' -or $editor.Text -cne $fixture) {
-        throw 'Undo did not restore the original name and code together.'
-    }
-    if (!$restore.Invoke($form, @($true)) -or $popups[0].CallName -cne 'confirm' -or $editor.Text -cne $expected) {
-        throw 'Redo did not reapply the name and code together.'
-    }
+    Assert-RenameSync 'confirm' $expected 'rename'
+    if (!$restore.Invoke($form, @($false))) { throw 'Could not undo rename.' }
+    Assert-RenameSync 'popup1' $fixture 'undo'
+    if (!$restore.Invoke($form, @($true))) { throw 'Could not redo rename.' }
+    Assert-RenameSync 'confirm' $expected 'redo'
     $editor.Text += "`n// Deliberate later edit"
     if ($flow.MatchesRenameSource($expected)) { throw 'Later code edits would be overwritten by a rename undo.' }
 
-    $imported = ('// padding' + "`n") * 400 + 'void RunFlow() { show("confirm"); }'
-    [IO.File]::WriteAllText($file, $imported)
-    $null = $flow.GetType().GetMethod('ReadSource', $private).Invoke($flow, @($file.PSObject.BaseObject, $false))
-    if (!$editor.ReadOnly) { throw 'The large imported file did not use a truncated preview.' }
+    Assert-RenameSync 'confirm' ($expected + "`n// Deliberate later edit") 'inline edit'
+    $longCode = ('// padding' + "`n") * 400 + 'void RunFlow() { show("confirm"); }'
+    $renamedCode = $longCode.Replace('show("confirm")', 'show("done")')
+    [IO.File]::WriteAllText($file, $longCode)
+    Assert-RenameSync 'confirm' $longCode 'external edit'
     $plan = $flow.PreparePopupRename('confirm', 'done')
     $edited = $popups[0].Clone()
     $edited.CallName = 'done'
     $null = $apply.Invoke($form, [object[]]@(0, $edited, $plan))
-    $project = [Activator]::CreateInstance($projectType)
-    $project.Mode = $mode
-    $flow.CaptureProject($project, $false)
-    if ($project.FlowCode -cne $imported.Replace('show("confirm")', 'show("done")') -or
-        [IO.File]::ReadAllText($file) -cne $imported) {
-        throw 'Renaming an imported file did not keep the full updated draft and the original file.'
-    }
+    Assert-RenameSync 'done' $renamedCode 'rename outside the preview'
+    if (!$restore.Invoke($form, @($false))) { throw 'Could not undo long rename.' }
+    Assert-RenameSync 'confirm' $longCode 'undo outside the preview'
+    if (!$restore.Invoke($form, @($true))) { throw 'Could not redo long rename.' }
+    Assert-RenameSync 'done' $renamedCode 'redo outside the preview'
 } finally {
     $form.Dispose()
-    [IO.File]::Delete($file)
+    if ($projectPath) {
+        [IO.File]::Delete($projectPath)
+        [IO.File]::Delete($file)
+        [IO.File]::Delete((Join-Path $folder 'PopupFlow.h'))
+        [IO.Directory]::Delete($folder)
+    }
 }
 
-Write-Output 'C++ rename passed for direct calls, preview line numbers, list undo/redo and a large imported file.'
+Write-Output 'C++ rename passed for direct calls, preview line numbers and synchronized undo/redo in short and long project files.'
